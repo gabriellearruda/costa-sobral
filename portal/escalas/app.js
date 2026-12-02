@@ -165,7 +165,8 @@ function deSnapshot(snap) {
     escala: { posto_id: e.posto_id, funcao: e.funcao, jornada_id: e.jornada_id, regras: e.regras || {}, data_inicio: e.data_inicio, data_fim: e.data_fim,
       metas: e.metas || {}, titulo: e.titulo || '', status: e.status, obs: e.obs || '' },
     pessoas: (snap.participantes || []).map(p => ({ chave: p.id, id: p.id, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, ordem: p.ordem,
-      turno: p.turno, ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: p.dias_antes || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra })),
+      turno: p.turno, ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: p.dias_antes || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra,
+      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false })),
     grade: {}, trava: {}, manual: {},
     especiais: (snap.especiais || []).map(x => ({ data: x.data, meta: x.meta, todas: !!x.todas, descricao: x.descricao || '' })),
     free: (snap.free || []).map(x => ({ data: x.data, freelancer_id: x.freelancer_id, nome: x.nome, turno: x.turno, motivo: x.motivo, cobre_chave: x.cobre_participante_id, custo: x.custo, obs: x.obs || '' })) };
@@ -184,7 +185,7 @@ function ctxDe(ed) {
   });
   return { inicio: ed.escala.data_inicio, fim: ed.escala.data_fim,
     jornada: { tipo: j.tipo, nome: j.nome, regras: ed.escala.regras },
-    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D' })),
+    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D', fixos: p.dias_fixos || {}, conta: p.conta_cobertura !== false })),
     metas: ed.escala.metas, especiais: ed.especiais, fixas, free: ed.free.map(f => ({ data: f.data, turno: f.turno || 'D' })) };
 }
 // mantém as células coerentes com o período e a entrada/saída de cada pessoa
@@ -286,7 +287,7 @@ function abaConfig() {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 class="t2" style="margin:0;flex:1">Pessoas da escala</h2>
         ${ro ? '' : `<button class="btn btn-sm" id="p-colab">+ Colaboradora</button><button class="btn btn-sm" id="p-prov">+ Provisória (vaga)</button><button class="btn btn-sm" id="p-ant" title="Usa a escala anterior deste posto e função para preencher os dias trabalhados antes do início">↺ Usar a escala anterior</button>`}</div>
       <div class="tiny muted" style="margin:4px 0 8px">“Dias antes” = dias seguidos trabalhados até a véspera do início, para não estourar o máximo de dias seguidos na virada. “Dia a mais” = quem fica com o dia extra quando o total não divide igual.</div>
-      <div style="overflow-x:auto"><table class="tb" style="min-width:900px"><thead><tr><th style="width:28px"></th><th>Nome na escala</th><th>Vínculo</th>${turnosOn(regras) ? '<th style="width:110px">Turno</th>' : ''}<th style="width:140px">Entra em</th><th style="width:140px">Sai em</th><th style="width:90px">Dias antes</th><th style="width:110px">Dom. anterior</th><th style="width:90px">Dia a mais</th><th style="width:70px"></th></tr></thead><tbody>
+      <div style="overflow-x:auto"><table class="tb" style="min-width:900px"><thead><tr><th style="width:28px"></th><th>Nome na escala</th><th>Vínculo</th>${turnosOn(regras) ? '<th style="width:110px">Turno</th>' : ''}<th style="width:140px">Entra em</th><th style="width:140px">Sai em</th><th style="width:90px">Dias antes</th><th style="width:110px">Dom. anterior</th><th style="width:90px">Dia a mais</th><th style="width:150px">Regra especial</th><th style="width:70px"></th></tr></thead><tbody>
       ${ed.pessoas.map((p, i) => `<tr>
         <td class="muted">${i + 1}</td>
         <td><input data-p="${i}|nome" value="${esc(p.nome)}" ${dis}></td>
@@ -297,7 +298,8 @@ function abaConfig() {
         <td><input type="number" min="0" max="31" data-p="${i}|dias_antes" value="${p.dias_antes || 0}" ${dis}></td>
         <td style="text-align:center"><input type="checkbox" data-p="${i}|dom_antes" ${p.dom_antes ? 'checked' : ''} ${dis}></td>
         <td style="text-align:center"><input type="checkbox" data-p="${i}|dia_extra" ${p.dia_extra ? 'checked' : ''} ${dis}></td>
-        <td>${ro ? '' : `<button class="btn btn-sm" data-up="${i}" title="Subir">↑</button> <button class="btn btn-sm" data-del="${i}" title="Remover">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="10" class="muted small">Nenhuma pessoa. ${colabsPosto.length ? `Este posto tem ${colabsPosto.length} colaborador(es) cadastrado(s).` : ''}</td></tr>`}
+        <td><button class="btn btn-sm" data-rp="${p.chave}" ${ro ? 'disabled' : ''} title="Dias fixos de trabalho ou folga só para esta pessoa">${esc(regraPessoaTxt(p) || 'Nenhuma')}</button></td>
+        <td>${ro ? '' : `<button class="btn btn-sm" data-up="${i}" title="Subir">↑</button> <button class="btn btn-sm" data-del="${i}" title="Remover">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="11" class="muted small">Nenhuma pessoa. ${colabsPosto.length ? `Este posto tem ${colabsPosto.length} colaborador(es) cadastrado(s).` : ''}</td></tr>`}
       </tbody></table></div>
       ${ro ? '' : `<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ink" id="c-ir">Ir para a grade →</button></div>`}
     </div>`;
@@ -336,6 +338,7 @@ function abaConfig() {
     if (k === 'ativo_de' || k === 'ativo_ate') normalizar(S.ed);
     sujar(); if (inp.type === 'checkbox' || k === 'ativo_de' || k === 'ativo_ate') telaEditor();
   });
+  document.querySelectorAll('[data-rp]').forEach(b => b.onclick = () => regraPessoa(b.dataset.rp));
   document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = Number(b.dataset.up); if (!i) return; const a = S.ed.pessoas; [a[i - 1], a[i]] = [a[i], a[i - 1]]; normalizar(S.ed); sujar(); telaEditor(); });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const p = S.ed.pessoas[Number(b.dataset.del)]; if (!await confirmar('Remover da escala?', `${esc(p.nome)} sai da escala, com todas as células dela. Para tirar só a partir de uma data, use “Sai em”.`, 'Remover', 'btn-err')) return; removerPessoa(p.chave); telaEditor(); });
   $('p-colab').onclick = () => escolherColaboradora(c => { adicionarPessoa({ colaborador_id: c.id, nome: primeiroNome(c.nome) }); telaEditor(); });
@@ -347,7 +350,7 @@ const primeiroNome = n => { const p = String(n || '').trim().split(/\s+/); retur
 const provisorioNome = () => { const base = (PLURAL[String(S.ed.escala.funcao || '').toLowerCase()] ? 'AUX.' : 'VAGA'); let n = base + '+'; let i = 2; while (S.ed.pessoas.some(p => p.nome === n)) n = base + '+' + i++; return n; };
 function adicionarPessoa(dados, desde) {
   const turnos = turnosOn(S.ed.escala.regras);
-  const p = Object.assign({ chave: novaChave(), id: null, colaborador_id: null, nome: '', provisorio: false, turno: turnos ? 'D' : null, ativo_de: desde || null, ativo_ate: null, dias_antes: 0, dom_antes: false, dia_extra: false }, dados);
+  const p = Object.assign({ chave: novaChave(), id: null, colaborador_id: null, nome: '', provisorio: false, turno: turnos ? 'D' : null, ativo_de: desde || null, ativo_ate: null, dias_antes: 0, dom_antes: false, dia_extra: false, dias_fixos: {}, conta_cobertura: true }, dados);
   S.ed.pessoas.push(p); normalizar(S.ed); sujar(); return p;
 }
 function removerPessoa(chave) {
@@ -387,6 +390,49 @@ async function usarAnterior() {
     });
     sujar(); telaEditor(); toast(`Dias antes do início preenchidos para ${n} pessoa(s) a partir da escala anterior.`);
   } catch (er) { falha(er); }
+}
+
+/* regra especial por pessoa: dias da semana fixos (trabalha ou folga) e se conta na cobertura */
+function regraPessoaTxt(p, curto) {
+  const f = p.dias_fixos || {}; const ks = Object.keys(f).filter(k => f[k] === 'T' || f[k] === 'F');
+  const nc = p.conta_cobertura === false;
+  if (!ks.length) return nc ? 'não conta no posto' : '';
+  const T = [1, 2, 3, 4, 5, 6, 7].filter(i => f[i] === 'T'), F = [1, 2, 3, 4, 5, 6, 7].filter(i => f[i] === 'F');
+  const nomes = l => l.map(i => DIAS[i].toLowerCase()).join(', ');
+  let t;
+  if (T.join() === '1,2,3,4,5' && F.join() === '6,7') t = curto ? 'seg a sex' : 'trabalha de segunda a sexta e folga sábado e domingo';
+  else if (!T.length && F.join() === '7') t = curto ? 'sem domingo' : 'nunca trabalha aos domingos';
+  else if (!T.length && F.join() === '6,7') t = curto ? 'sem fim de semana' : 'nunca trabalha no fim de semana';
+  else t = curto ? [T.length ? 'trab. ' + nomes(T) : '', F.length ? 'folga ' + nomes(F) : ''].filter(Boolean).join(' · ') : [T.length ? 'sempre trabalha ' + nomes(T) : '', F.length ? 'sempre folga ' + nomes(F) : ''].filter(Boolean).join('; ');
+  return t + (nc && !curto ? '' : '');
+}
+function regraPessoa(k) {
+  const ed = S.ed, p = ed.pessoas.find(x => x.chave === k); if (!p) return;
+  const f = Object.assign({}, p.dias_fixos || {}); let conta = p.conta_cobertura !== false;
+  const o = modal('Regra especial · ' + esc(p.nome), `<p class="small" style="line-height:1.5;margin-bottom:10px">Dias da semana que valem só para esta pessoa, dentro da escala das outras. Ex.: a líder trabalha de segunda a sexta e nunca no fim de semana. O gerador respeita e monta as demais em volta.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-sm" data-pre="segsex">Segunda a sexta (folga sáb e dom)</button><button class="btn btn-sm" data-pre="semdom">Nunca aos domingos</button><button class="btn btn-sm" data-pre="semfds">Nunca no fim de semana</button><button class="btn btn-sm" data-pre="limpar">Sem regra</button></div>
+    <table class="tb"><tbody>${[1, 2, 3, 4, 5, 6, 7].map(i => `<tr><td style="width:120px"><b>${U.NOME_DIA_LONGO[i][0].toUpperCase() + U.NOME_DIA_LONGO[i].slice(1)}</b></td><td><select data-dfx="${i}"><option value="">Livre (o gerador decide)</option><option value="T">Sempre trabalha</option><option value="F">Sempre folga</option></select></td></tr>`).join('')}</tbody></table>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="rp-conta"> Conta na linha “No posto” (cobertura)</label>
+    <div class="tiny muted" style="margin-top:4px">Desmarque quando a pessoa não entra na meta do posto — por exemplo, uma líder que supervisiona as auxiliares.</div>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Aplicar', cls: 'btn-gold', fn: o => {
+      const novo = {}; o.querySelectorAll('[data-dfx]').forEach(sel => { if (sel.value) novo[sel.dataset.dfx] = sel.value; });
+      p.dias_fixos = novo; p.conta_cobertura = o.querySelector('#rp-conta').checked;
+      // aplica já na grade (células não travadas e sem ausência)
+      const g = ed.grade[p.chave] || {};
+      Object.keys(g).forEach(d => { const r = novo[U.dow(d)]; if (r && !ed.trava[p.chave][d] && !U.AUSENCIAS.includes(g[d])) g[d] = r; });
+      o.remove(); sujar(); telaEditor(); toast(regraPessoaTxt(p) ? `Regra aplicada: ${regraPessoaTxt(p)}. Gere a escala de novo para redistribuir as demais.` : 'Regra especial removida.');
+    } }]);
+  const desenhar = () => { o.querySelectorAll('[data-dfx]').forEach(sel => sel.value = f[sel.dataset.dfx] || ''); o.querySelector('#rp-conta').checked = conta; };
+  o.querySelectorAll('[data-dfx]').forEach(sel => sel.onchange = () => { if (sel.value) f[sel.dataset.dfx] = sel.value; else delete f[sel.dataset.dfx]; });
+  o.querySelector('#rp-conta').onchange = ev => conta = ev.target.checked;
+  o.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => {
+    Object.keys(f).forEach(x => delete f[x]);
+    if (b.dataset.pre === 'segsex') Object.assign(f, { 1: 'T', 2: 'T', 3: 'T', 4: 'T', 5: 'T', 6: 'F', 7: 'F' });
+    if (b.dataset.pre === 'semdom') f[7] = 'F';
+    if (b.dataset.pre === 'semfds') Object.assign(f, { 6: 'F', 7: 'F' });
+    desenhar();
+  });
+  desenhar();
 }
 
 /* regras (usado na escala e no cadastro de jornadas) */
@@ -463,7 +509,7 @@ function abaGrade() {
       <table class="grade"><thead><tr><th>${turnos ? 'Pessoa · turno' : 'Pessoa'}</th>${dias7.map(d => { const esp = P.especiais[d]; return `<th class="${U.dow(d) === 7 ? 'dom' : ''} ${dentro(d) ? '' : 'fora'} ${esp ? 'esp' : ''}" ${esp ? `title="${esc(esp.descricao || 'Dia especial')}"` : ''}>${DIAS[U.dow(d)]}<small>${fd(d)}${esp ? ' ★' : ''}</small></th>`; }).join('')}</tr></thead><tbody>`;
     ed.pessoas.forEach(p => {
       const g = ed.grade[p.chave], tv = ed.trava[p.chave], mn = ed.manual[p.chave];
-      h += `<tr><td class="nm" draggable="${!ro}" data-nm="${p.chave}" title="${esc(p.nome)}">${esc(p.nome)}${p.provisorio ? '<span class="tg">vaga</span>' : ''}${turnos ? `<span class="tg">${p.turno === 'N' ? 'N' : 'D'}</span>` : ''}${p.dia_extra ? '<span class="tg" title="Fica com o dia a mais">+1</span>' : ''}${ro ? '' : `<button class="mn" data-mn="${p.chave}">⋯</button>`}</td>`;
+      h += `<tr><td class="nm" draggable="${!ro}" data-nm="${p.chave}" title="${esc(p.nome)}">${esc(p.nome)}${p.provisorio ? '<span class="tg">vaga</span>' : ''}${turnos ? `<span class="tg">${p.turno === 'N' ? 'N' : 'D'}</span>` : ''}${p.dia_extra ? '<span class="tg" title="Fica com o dia a mais">+1</span>' : ''}${regraPessoaTxt(p) ? `<span class="tg" title="Regra especial${p.conta_cobertura === false ? ' · não conta na linha No posto' : ''}">${esc(regraPessoaTxt(p, true))}</span>` : ''}${ro ? '' : `<button class="mn" data-mn="${p.chave}">⋯</button>`}</td>`;
       dias7.forEach(d => {
         const st = g[d];
         if (!dentro(d) || !st) { h += `<td class="x ${U.dow(d) === 7 ? 'dom' : ''}">—</td>`; return; }
@@ -548,6 +594,7 @@ function menuPessoa(ev, k) {
       : { t: '👤 Trocar a pessoa (mantém a escala)', fn: () => escolherColaboradora(c => { p.colaborador_id = c.id; p.nome = primeiroNome(c.nome); sujar(); telaEditor(); }, 'Quem assume esta linha?') },
     { t: '⇅ Trocar a escala inteira com…', fn: () => escolherPessoa('Trocar a escala de ' + esc(p.nome) + ' com', k, o => { ['grade', 'trava', 'manual'].forEach(c => { [ed[c][k], ed[c][o]] = [ed[c][o], ed[c][k]]; }); normalizar(ed); sujar(); abaGrade(); }) },
     { t: '⇄ Trocar folga com…', fn: () => trocarFolga(k) },
+    { t: '📌 Regra especial (dias fixos)…', fn: () => regraPessoa(k) },
     { t: p.dia_extra ? '− Tirar o dia a mais' : '+1 Ficar com o dia a mais', fn: () => { ed.pessoas.forEach(o => o.dia_extra = o.chave === k ? !p.dia_extra : false); sujar(); abaGrade(); } },
     { t: '⏏ Sai da escala a partir de…', fn: () => sairNoMeio(k) },
     { t: '✕ Remover da escala', fn: async () => { if (await confirmar('Remover da escala?', `${esc(p.nome)} sai da escala, com todas as células dela.`, 'Remover', 'btn-err')) { removerPessoa(k); abaGrade(); } } }
@@ -671,7 +718,8 @@ function payload() {
   ed.pessoas.forEach(p => Object.entries(ed.grade[p.chave]).forEach(([d, st]) => celulas.push({ chave: p.chave, data: d, estado: st, travada: !!ed.trava[p.chave][d], manual: !!ed.manual[p.chave][d] })));
   return { escala: { posto_id: e.posto_id, funcao: e.funcao, jornada_id: e.jornada_id, regras: e.regras, data_inicio: e.data_inicio, data_fim: e.data_fim, metas: e.metas, titulo: e.titulo, status: e.status, obs: e.obs },
     participantes: ed.pessoas.map((p, i) => ({ id: p.id, chave: p.chave, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: !!p.provisorio, ordem: i + 1, turno: turnosOn(e.regras) ? (p.turno || 'D') : null,
-      ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra })),
+      ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra,
+      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false })),
     celulas, especiais: ed.especiais.filter(x => x.data), free: ed.free.map(f => ({ data: f.data, freelancer_id: f.freelancer_id, nome: f.nome, turno: f.turno, motivo: f.motivo, cobre_chave: f.cobre_chave, custo: f.custo, obs: f.obs })) };
 }
 async function salvar() {
@@ -790,6 +838,8 @@ function textosRegras(ed, P, cob) {
   let maxRun = 0; ed.pessoas.forEach(p => { let run = 0; Object.keys(ed.grade[p.chave]).sort().forEach(d => { run = ed.grade[p.chave][d] === 'T' ? run + 1 : 0; maxRun = Math.max(maxRun, run); }); });
   if (r.tipo === 'semanal') { const nf = 7 - (r.dias_semana || 7); cards.push(['JORNADA', `${nf} ${nf === 1 ? 'folga' : 'folgas'} por semana e no máximo ${maxRun} dias seguidos de trabalho.`]); }
   else cards.push(['JORNADA', r.trabalha === 1 && r.folga === 1 ? 'Plantões de 12 horas com 36 de descanso: um dia de trabalho, um de folga.' + (r.turnos ? ' Rendição entre os turnos diurno e noturno.' : '') : `Ciclo de ${r.trabalha} dia(s) de trabalho e ${r.folga} de folga.`]);
+  const fora = ed.pessoas.filter(p => p.conta_cobertura === false).map(p => p.nome);
+  ed.pessoas.filter(p => regraPessoaTxt(p)).forEach(p => { const temDias = Object.keys(p.dias_fixos || {}).length; cards.push([String(p.nome).toUpperCase(), ((temDias ? cap(regraPessoaTxt(p)) + '.' : '') + (p.conta_cobertura === false ? ' Não entra na contagem de pessoas no posto.' : '')).trim()]); });
   if (ed.especiais.length) cards.push(['DIAS ESPECIAIS', ed.especiais.filter(x => x.data).map(x => `${fd(x.data)}${x.descricao ? ' (' + x.descricao + ')' : ''}: ${x.todas ? 'todas presentes' : (x.meta ?? '') + ' no posto'}`).join('; ') + '.']);
   return cards;
 }
@@ -808,7 +858,7 @@ function htmlImpressao() {
     const noDom = dentro(domD) ? ed.pessoas.filter(p => ed.grade[p.chave][domD] === 'T').map(p => p.nome) : [];
     h += `<div class="sem"><div class="sh"><b>Semana ${s.n}</b><span class="dt">${fd(s.ini)} a ${fd(s.fim)}</span>${noDom.length && !turnos ? `<span class="dm">Domingo com ${esc(juntar(noDom))} no posto</span>` : ''}</div>
       <table><thead><tr><th class="nm">${turnos ? 'Nome · turno' : (PLURAL[String(e.funcao).toLowerCase()] ? cap(PLURAL[String(e.funcao).toLowerCase()][0]) : 'Nome')}</th>${dias7.map(d => `<th class="${U.dow(d) === 7 ? 'dom' : ''} ${dentro(d) ? '' : 'fora'}">${DIAS[U.dow(d)]}<small>${fd(d)}</small></th>`).join('')}</tr></thead><tbody>
-      ${ed.pessoas.map(p => `<tr><td class="nm">${esc(p.nome)}${turnos ? ` <span class="tn">${p.turno === 'N' ? 'Noturno' : 'Diurno'}</span>` : ''}</td>${dias7.map(d => { const st = ed.grade[p.chave][d]; if (!dentro(d) || !st) return `<td class="x">—</td>`; return `<td class="${st} ${U.dow(d) === 7 ? 'dom' : ''}">${st === 'T' ? 'Trabalha' : st === 'F' ? 'FOLGA' : ESTADO_LONGO[st].toUpperCase()}</td>`; }).join('')}</tr>`).join('')}
+      ${ed.pessoas.map(p => `<tr><td class="nm">${esc(p.nome)}${turnos ? ` <span class="tn">${p.turno === 'N' ? 'Noturno' : 'Diurno'}</span>` : ''}${regraPessoaTxt(p) ? ` <span class="tn">${esc(regraPessoaTxt(p, true))}</span>` : ''}</td>${dias7.map(d => { const st = ed.grade[p.chave][d]; if (!dentro(d) || !st) return `<td class="x">—</td>`; return `<td class="${st} ${U.dow(d) === 7 ? 'dom' : ''}">${st === 'T' ? 'Trabalha' : st === 'F' ? 'FOLGA' : ESTADO_LONGO[st].toUpperCase()}</td>`; }).join('')}</tr>`).join('')}
       ${dias7.some(d => freeDia[d]) ? `<tr class="fz"><td class="nm">Free / volante</td>${dias7.map(d => `<td>${(freeDia[d] || []).map(f => esc(f.nome)).join('<br>')}</td>`).join('')}</tr>` : ''}
       ${P.chaves.map(k => `<tr class="np"><td class="nm">No posto${k !== 'U' ? ' · ' + TURNO[k].toLowerCase() : ''}</td>${dias7.map(d => dentro(d) ? `<td class="${U.dow(d) === 7 ? 'dom' : ''}">${cob[d][k]}</td>` : '<td></td>').join('')}</tr>`).join('')}
       </tbody></table></div>`;
@@ -905,7 +955,7 @@ async function exportarExcel() {
       const hd = ws.addRow(['Nome', ...dias7.map(d => `${DIAS[U.dow(d)]} ${fd(d)}`)]);
       hd.eachCell((c, i) => { c.fill = preto; c.font = { bold: true, color: { argb: i === 8 ? 'FFD4AF37' : 'FFFFFFFF' }, size: 9 }; c.alignment = { horizontal: i === 1 ? 'left' : 'center' }; });
       ed.pessoas.forEach(p => {
-        const r = ws.addRow([p.nome + (P.chaves.length > 1 ? ` (${p.turno === 'N' ? 'Noturno' : 'Diurno'})` : ''), ...dias7.map(d => { const st = ed.grade[p.chave][d]; return !dentro(d) || !st ? '—' : (st === 'T' ? 'Trabalha' : st === 'F' ? 'FOLGA' : ESTADO_LONGO[st].toUpperCase()); })]);
+        const r = ws.addRow([p.nome + (P.chaves.length > 1 ? ` (${p.turno === 'N' ? 'Noturno' : 'Diurno'})` : '') + (regraPessoaTxt(p) ? ` · ${regraPessoaTxt(p, true)}` : ''), ...dias7.map(d => { const st = ed.grade[p.chave][d]; return !dentro(d) || !st ? '—' : (st === 'T' ? 'Trabalha' : st === 'F' ? 'FOLGA' : ESTADO_LONGO[st].toUpperCase()); })]);
         r.eachCell((c, i) => { c.border = borda; c.font = { size: 9, bold: i === 1 || c.value === 'FOLGA' }; c.alignment = { horizontal: i === 1 ? 'left' : 'center' };
           if (i > 1) { const d = dias7[i - 2], st = ed.grade[p.chave][d]; if (!dentro(d) || !st) c.fill = cinza; else if (st === 'F') c.fill = folga; else if (corAus[st]) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: corAus[st] } }; } });
       });

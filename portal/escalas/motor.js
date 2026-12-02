@@ -61,14 +61,22 @@
     const J = normJornada(ctx.jornada);
     const dias = intervalo(ctx.inicio, ctx.fim);
     const idx = {}; dias.forEach((d, i) => idx[d] = i);
-    const pessoas = (ctx.pessoas || []).map(p => Object.assign({ antes: 0, dom_antes: false, extra: false }, p, {
-      chave: J.turnos ? (p.turno || 'D') : 'U' }));
+    // regra especial por pessoa: fixos = {1..7: 'T'|'F'} (ex.: líder de segunda a sexta), conta = entra na cobertura
+    const pessoas = (ctx.pessoas || []).map(p => {
+      const fixos = {}; Object.entries(p.fixos || {}).forEach(([k, v]) => { if (v === 'T' || v === 'F') fixos[Number(k)] = v; });
+      return Object.assign({ antes: 0, dom_antes: false, extra: false }, p, { fixos, conta: p.conta !== false, todaFixa: Object.keys(fixos).length === 7,
+        chave: J.turnos ? (p.turno || 'D') : 'U' });
+    });
     const chaves = J.turnos ? ['D', 'N'] : ['U'];
     const metasBase = ctx.metas || {};
     const especiais = {}; (ctx.especiais || []).forEach(e => { if (e && e.data) especiais[e.data] = e; });
     const free = {}; (ctx.free || []).forEach(f => { const k = J.turnos ? (f.turno || 'D') : 'U'; free[f.data] = free[f.data] || {}; free[f.data][k] = (free[f.data][k] || 0) + 1; });
-    const fixas = ctx.fixas || {};
     const ativo = (p, d) => (!p.de || d >= p.de) && (!p.ate || d <= p.ate);
+    const fixas = {};
+    pessoas.forEach(p => {
+      const fx = fixas[p.id] = Object.assign({}, (ctx.fixas || {})[p.id] || {});
+      if (Object.keys(p.fixos).length) dias.forEach(d => { if (ativo(p, d) && !fx[d] && p.fixos[dow(d)]) fx[d] = p.fixos[dow(d)]; });
+    });
     const disp = (p, d) => ativo(p, d) && !(fixas[p.id] && AUSENCIAS.includes(fixas[p.id][d]));
     // meta do dia por turno
     const meta = {};
@@ -79,7 +87,7 @@
         let m = Number((tab && tab[dow(d)]) || 0);
         const e = especiais[d];
         if (e) {
-          if (e.todas) m = pessoas.filter(p => p.chave === k && ativo(p, d)).length;
+          if (e.todas) m = pessoas.filter(p => p.chave === k && p.conta && ativo(p, d)).length;
           else if (e.meta != null && e.meta !== '') m = Number(e.meta);
         }
         meta[d][k] = m;
@@ -97,7 +105,7 @@
 
   // faixa de dias de trabalho exigida da pessoa na semana
   function faixa(P, p, s) {
-    const J = P.J; if (J.tipo !== 'semanal' || !J.dias_semana) return null;
+    const J = P.J; if (J.tipo !== 'semanal' || !J.dias_semana || p.todaFixa) return null;
     const n = s.dias.filter(d => P.disp(p, d)).length;
     const ativos = s.dias.filter(d => P.ativo(p, d)).length;
     const cheia = s.cheia && ativos === 7;
@@ -141,6 +149,12 @@
           else if (e) fol++;
         });
       }
+      // célula contrária à regra especial da pessoa (ajuste manual)
+      if (Object.keys(p.fixos).length) P.dias.forEach(d => {
+        const r = p.fixos[dow(d)], e = g[d];
+        if (r && e && (e === 'T' || e === 'F') && e !== r)
+          al.push({ nivel: 'aviso', pid: p.id, data: d, tipo: 'regra_pessoa', msg: `${p.nome}: ${NOME_DIA[dow(d)]} ${fd(d)} está como ${r === 'T' ? 'folga' : 'trabalho'}, mas a regra especial é ${r === 'T' ? 'trabalhar' : 'folgar'} ${dow(d) >= 6 ? 'aos' : 'às'} ${NOME_DIA_LONGO[dow(d)]}s.` });
+      });
       if (J.tipo === 'semanal') {
         // dias por semana
         if (J.dias_semana) P.semanas.forEach(s => {
@@ -184,7 +198,7 @@
   function cobertura(P, grade) {
     const c = {};
     P.dias.forEach(d => { c[d] = {}; P.chaves.forEach(k => c[d][k] = (P.free[d] && P.free[d][k]) || 0); });
-    P.pessoas.forEach(p => { const g = grade[p.id] || {}; P.dias.forEach(d => { if (g[d] === 'T') c[d][p.chave]++; }); });
+    P.pessoas.forEach(p => { if (!p.conta) return; const g = grade[p.id] || {}; P.dias.forEach(d => { if (g[d] === 'T') c[d][p.chave]++; }); });
     return c;
   }
 
@@ -194,15 +208,16 @@
     let disponiveis = 0, exigidos = 0;
     P.dias.forEach(d => P.chaves.forEach(k => { exigidos += Math.max(0, P.meta[d][k] - ((P.free[d] && P.free[d][k]) || 0)); }));
     if (J.tipo === 'semanal') {
-      P.pessoas.forEach(p => P.semanas.forEach(s => { const f = faixa(P, p, s); disponiveis += f ? f[1] : s.dias.filter(d => P.disp(p, d)).length; }));
+      P.pessoas.forEach(p => { if (!p.conta) return; P.semanas.forEach(s => { const f = faixa(P, p, s); disponiveis += f ? f[1] : s.dias.filter(d => P.disp(p, d) && (P.fixas[p.id] || {})[d] !== 'F').length; }); });
     } else {
-      P.pessoas.forEach(p => { const n = P.dias.filter(d => P.disp(p, d)).length; disponiveis += Math.ceil(n * J.trabalha / (J.trabalha + J.folga)); });
+      P.pessoas.forEach(p => { if (!p.conta) return; const n = P.dias.filter(d => P.disp(p, d)).length; disponiveis += Math.ceil(n * J.trabalha / (J.trabalha + J.folga)); });
     }
     const porSemana = {};
     P.chaves.forEach(k => {
-      const n = P.pessoas.filter(p => p.chave === k).length;
+      const n = P.pessoas.filter(p => p.chave === k && p.conta && !p.todaFixa).length;
+      const fixosSem = P.pessoas.filter(p => p.chave === k && p.conta && p.todaFixa).reduce((a, p) => a + Object.values(p.fixos).filter(v => v === 'T').length, 0);
       const metaSem = [1, 2, 3, 4, 5, 6, 7].reduce((a, i) => { const t = (ctx.metas && (ctx.metas[k] || ctx.metas.U || ctx.metas)) || {}; return a + Number(t[i] || 0); }, 0);
-      const cap = J.tipo === 'semanal' ? n * (J.dias_semana || 7) : Math.round(n * 7 * J.trabalha / (J.trabalha + J.folga) * 10) / 10;
+      const cap = (J.tipo === 'semanal' ? n * (J.dias_semana || 7) : Math.round(n * 7 * J.trabalha / (J.trabalha + J.folga) * 10) / 10) + fixosSem;
       porSemana[k] = { pessoas: n, turnos: cap, meta: metaSem };
       const rot = k === 'U' ? '' : (k === 'D' ? ' no turno diurno' : ' no turno noturno');
       if (n && cap < metaSem) {
@@ -216,7 +231,7 @@
       }
     });
     P.dias.forEach(d => P.chaves.forEach(k => {
-      const n = P.pessoas.filter(p => p.chave === k && P.disp(p, d)).length + ((P.free[d] && P.free[d][k]) || 0);
+      const n = P.pessoas.filter(p => p.chave === k && p.conta && P.disp(p, d) && (P.fixas[p.id] || {})[d] !== 'F').length + ((P.free[d] && P.free[d][k]) || 0);
       if (P.meta[d][k] > n) msgs.push({ nivel: 'aviso', msg: `${NOME_DIA[dow(d)]} ${fd(d)}: a meta é ${P.meta[d][k]}, mas só ${n} pessoa(s) estão disponíveis${k !== 'U' ? ' no turno ' + (k === 'D' ? 'diurno' : 'noturno') : ''}.` });
     }));
     return { disponiveis, exigidos, porSemana, msgs };
@@ -234,7 +249,7 @@
     if (lim) corridas(P, p, g).forEach(r => { if (r.n > lim) c += PESO.duro * (r.n - lim); });
     if (J.tipo === 'semanal') {
       if (J.dias_semana) P.semanas.forEach(s => {
-        const f = faixa(P, p, s); const t = s.dias.reduce((a, d) => a + (g[d] === 'T' ? 1 : 0), 0);
+        const f = faixa(P, p, s); if (!f) return; const t = s.dias.reduce((a, d) => a + (g[d] === 'T' ? 1 : 0), 0);
         if (t < f[0]) c += PESO.duro * (f[0] - t); else if (t > f[1]) c += PESO.duro * (t - f[1]);
       });
       if (J.dom_alternado) {
@@ -295,7 +310,7 @@
       const fx2 = P.semanas.map(s => faixa(P, p, s));
       const livres = P.semanas.map(s => s.dias.map(d => P.idx[d]).filter(i => disp[i] && !fixo[i]));
       const usaAntes = J.considerar_anterior && (!p.de || p.de <= P.dias[0]);
-      return { p, disp, fixo, faixas: fx2, livres, antes: usaAntes ? (p.antes || 0) : 0, domAntes: usaAntes ? !!p.dom_antes : false, k: chIdx[p.chave], extra: p.extra ? 0.5 : 0 };
+      return { p, disp, fixo, faixas: fx2, livres, antes: usaAntes ? (p.antes || 0) : 0, domAntes: usaAntes ? !!p.dom_antes : false, k: chIdx[p.chave], extra: p.extra ? 0.5 : 0, conta: p.conta };
     });
     const lim = J.max_seguidos;
     const duro = (inf, v) => {
@@ -333,7 +348,7 @@
         return x;
       });
       const cob = new Int16Array(D * NK); cob.set(freeC);
-      v.forEach((x, pi) => { for (let i = 0; i < D; i++) if (x[i] === 1) cob[i * NK + info[pi].k]++; });
+      v.forEach((x, pi) => { if (!info[pi].conta) return; for (let i = 0; i < D; i++) if (x[i] === 1) cob[i * NK + info[pi].k]++; });
       const hard = info.map((inf, pi) => duro(inf, v[pi]));
       const tot = v.map((x, pi) => { let n = 0; for (let i = 0; i < D; i++) if (x[i] === 1) n++; return n - info[pi].extra; });
       let S = tot.reduce((a, b) => a + b, 0), Q = tot.reduce((a, b) => a + b * b, 0);
@@ -358,7 +373,7 @@
           if (x[a] === x[b]) continue;
         }
         const k = inf.k; let delta = 0;
-        const flip = i => { const c0 = cob[i * NK + k]; const c1 = x[i] === 1 ? c0 - 1 : c0 + 1; delta += cDia(i, k, c1) - cDia(i, k, c0); };
+        const flip = i => { if (!inf.conta) return; const c0 = cob[i * NK + k]; const c1 = x[i] === 1 ? c0 - 1 : c0 + 1; delta += cDia(i, k, c1) - cDia(i, k, c0); };
         flip(a); if (b >= 0) flip(b);
         const dTot = b >= 0 ? 0 : (x[a] === 1 ? -1 : 1);
         x[a] = 1 - x[a]; if (b >= 0) x[b] = 1 - x[b];
@@ -366,7 +381,7 @@
         let S2 = S, Q2 = Q;
         if (dTot) { const t0 = tot[pi], t1 = t0 + dTot; S2 = S + dTot; Q2 = Q - t0 * t0 + t1 * t1; delta += PESO.equilibrio * ((Q2 - S2 * S2 / NP) - (Q - S * S / NP)); }
         if (delta <= 0 || R() < Math.exp(-delta / temp)) {
-          cob[a * NK + k] += x[a] === 1 ? 1 : -1; if (b >= 0) cob[b * NK + k] += x[b] === 1 ? 1 : -1;
+          if (inf.conta) { cob[a * NK + k] += x[a] === 1 ? 1 : -1; if (b >= 0) cob[b * NK + k] += x[b] === 1 ? 1 : -1; }
           hard[pi] = h2; if (dTot) { tot[pi] += dTot; S = S2; Q = Q2; }
           atual += delta;
           if (atual < melhorLocal - 1e-9) { melhorLocal = atual; gl = v.map(y => y.slice()); }
