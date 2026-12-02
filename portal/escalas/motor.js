@@ -180,6 +180,10 @@
     const cheia = s.cheia && ativos === 7;
     if (n === 0) return [0, 0];
     if (cheia && n === 7) return [J.dias_semana, J.dias_semana];
+    // semana que começou na escala anterior: completa os dias que faltam para fechar a semana
+    if (s.n === 1 && !s.cheia && J.considerar_anterior && p.semana_antes != null && p.semana_antes !== '' && (!p.de || p.de <= P.dias[0])) {
+      const v = Math.max(0, Math.min(n, J.dias_semana - Number(p.semana_antes))); return [v, v];
+    }
     if (!J.semana_parcial) { const v = Math.min(J.dias_semana, n); return [v, v]; }
     const x = J.dias_semana * n / 7;
     return [Math.max(0, Math.min(n, Math.floor(x + 1e-9))), Math.min(n, Math.ceil(x - 1e-9))];

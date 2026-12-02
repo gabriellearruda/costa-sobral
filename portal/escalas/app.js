@@ -167,7 +167,7 @@ function deSnapshot(snap) {
       metas: e.metas || {}, titulo: e.titulo || '', status: e.status, obs: e.obs || '' },
     pessoas: (snap.participantes || []).map(p => ({ chave: p.id, id: p.id, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, ordem: p.ordem,
       turno: p.turno, ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: p.dias_antes || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra,
-      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false })),
+      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false, semana_antes: p.semana_antes })),
     grade: {}, trava: {}, manual: {},
     especiais: (snap.especiais || []).map(x => ({ data: x.data, meta: x.meta, todas: !!x.todas, descricao: x.descricao || '' })),
     free: (snap.free || []).map(x => ({ data: x.data, freelancer_id: x.freelancer_id, nome: x.nome, turno: x.turno, motivo: x.motivo, cobre_chave: x.cobre_participante_id, custo: x.custo, obs: x.obs || '' })) };
@@ -186,7 +186,7 @@ function ctxDe(ed) {
   });
   return { inicio: ed.escala.data_inicio, fim: ed.escala.data_fim,
     jornada: { tipo: j.tipo, nome: j.nome, regras: ed.escala.regras },
-    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D', fixos: p.dias_fixos || {}, conta: p.conta_cobertura !== false })),
+    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D', fixos: p.dias_fixos || {}, conta: p.conta_cobertura !== false, semana_antes: p.semana_antes == null ? null : Number(p.semana_antes) })),
     metas: ed.escala.metas, especiais: ed.especiais, fixas, free: ed.free.map(f => ({ data: f.data, turno: f.turno || 'D' })) };
 }
 // mantém as células coerentes com o período e a entrada/saída de cada pessoa
@@ -243,7 +243,7 @@ function telaEditor() {
   if ($('bt-salvar')) $('bt-salvar').onclick = salvar;
   if ($('bt-hist')) $('bt-hist').onclick = historico;
   $('bt-imprimir').onclick = () => abrirImpressao();
-  $('bt-exportar').onclick = ev => menu(ev, [{ t: '🖼 Imagem PNG (WhatsApp / propostas)', fn: () => abrirImpressao('png') }, { t: '📊 Planilha Excel', fn: exportarExcel }, { t: '🖨 PDF para impressão', fn: () => abrirImpressao() }]);
+  $('bt-exportar').onclick = ev => menu(ev, [{ t: '🖨 Escala semanal para impressão (A4 em pé)', fn: () => abrirImpressao() }, { t: '🗓 Calendário para impressão (A4 deitada)', fn: () => abrirImpressao(null, 'calendario') }, { t: '🖼 Imagem PNG (WhatsApp / propostas)', fn: () => abrirImpressao('png') }, { t: '📊 Planilha Excel', fn: exportarExcel }]);
   if (S.aba === 'config') return abaConfig();
   if (!e.posto_id || !ed.pessoas.length) { $('aba').innerHTML = `<div class="card vazio">Escolha o posto e inclua as pessoas na aba <b>Configuração</b> para montar a escala.</div>`; return; }
   if (S.aba === 'cal') return abaCalendario();
@@ -287,9 +287,9 @@ function abaConfig() {
     </div>
     <div class="card" style="margin-top:14px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 class="t2" style="margin:0;flex:1">Pessoas da escala</h2>
-        ${ro ? '' : `<button class="btn btn-sm" id="p-colab">+ Colaboradora</button><button class="btn btn-sm" id="p-prov">+ Vaga (AUX.+)</button><button class="btn btn-sm" id="p-sem" title="Pessoa que ainda não está cadastrada no portal">+ Sem cadastro</button><button class="btn btn-sm" id="p-ant" title="Usa a escala anterior deste posto e função para preencher os dias trabalhados antes do início">↺ Usar a escala anterior</button>`}</div>
-      <div class="tiny muted" style="margin:4px 0 8px">“Dias antes” = dias seguidos trabalhados até a véspera do início, para não estourar o máximo de dias seguidos na virada. “Dia a mais” = quem fica com o dia extra quando o total não divide igual.</div>
-      <div style="overflow-x:auto"><table class="tb" style="min-width:900px"><thead><tr><th style="width:28px"></th><th>Nome na escala</th><th>Vínculo</th>${turnosOn(regras) ? '<th style="width:110px">Turno</th>' : ''}<th style="width:140px">Entra em</th><th style="width:140px">Sai em</th><th style="width:90px">Dias antes</th><th style="width:110px">Dom. anterior</th><th style="width:90px">Dia a mais</th><th style="width:150px">Regra especial</th><th style="width:70px"></th></tr></thead><tbody>
+        ${ro ? '' : `<button class="btn btn-sm" id="p-colab">+ Colaboradora</button><button class="btn btn-sm" id="p-prov">+ Vaga (AUX.+)</button><button class="btn btn-sm" id="p-sem" title="Pessoa que ainda não está cadastrada no portal">+ Sem cadastro</button><button class="btn btn-sm" id="p-ant" title="Usa a escala anterior deste posto e função: dias trabalhados antes do início, domingo anterior e o rodízio do dia a mais">↺ Usar a escala anterior</button><button class="btn btn-sm" id="p-rod" title="Quem teve mais folgas na escala anterior fica com o dia a mais agora, e vice-versa">⇄ Alternar o dia a mais</button>`}</div>
+      <div class="tiny muted" style="margin:4px 0 8px">“Dias antes” = dias seguidos trabalhados até a véspera do início, para não estourar o máximo de dias seguidos na virada. “Na semana” = dias já trabalhados na semana em que a escala começa (quando começa no meio da semana), para a semana fechar em 5. “Dia a mais” = quem fica com o dia extra de trabalho (uma folga a menos) quando o total não divide igual; pode marcar mais de uma pessoa.</div>
+      <div style="overflow-x:auto"><table class="tb" style="min-width:900px"><thead><tr><th style="width:28px"></th><th>Nome na escala</th><th>Vínculo</th>${turnosOn(regras) ? '<th style="width:110px">Turno</th>' : ''}<th style="width:140px">Entra em</th><th style="width:140px">Sai em</th><th style="width:90px" title="Dias seguidos trabalhados até a véspera do início">Dias antes</th><th style="width:90px" title="Dias já trabalhados na mesma semana (seg→dom), antes do início. Só quando a escala começa no meio da semana">Na semana</th><th style="width:110px">Dom. anterior</th><th style="width:90px">Dia a mais</th><th style="width:150px">Regra especial</th><th style="width:70px"></th></tr></thead><tbody>
       ${ed.pessoas.map((p, i) => `<tr>
         <td class="muted">${i + 1}</td>
         <td><input data-p="${i}|nome" value="${esc(p.nome)}" ${dis}></td>
@@ -298,10 +298,11 @@ function abaConfig() {
         <td><input type="date" data-p="${i}|ativo_de" value="${p.ativo_de || ''}" min="${e.data_inicio}" max="${e.data_fim}" ${dis}></td>
         <td><input type="date" data-p="${i}|ativo_ate" value="${p.ativo_ate || ''}" min="${e.data_inicio}" max="${e.data_fim}" ${dis}></td>
         <td><input type="number" min="0" max="31" data-p="${i}|dias_antes" value="${p.dias_antes || 0}" ${dis}></td>
+        <td><input type="number" min="0" max="6" data-p="${i}|semana_antes" value="${p.semana_antes ?? ''}" placeholder="—" ${U.dow(e.data_inicio) === 1 ? 'disabled title="A escala começa na segunda"' : dis}></td>
         <td style="text-align:center"><input type="checkbox" data-p="${i}|dom_antes" ${p.dom_antes ? 'checked' : ''} ${dis}></td>
         <td style="text-align:center"><input type="checkbox" data-p="${i}|dia_extra" ${p.dia_extra ? 'checked' : ''} ${dis}></td>
         <td><button class="btn btn-sm" data-rp="${p.chave}" ${ro ? 'disabled' : ''} title="Dias fixos de trabalho ou folga só para esta pessoa">${esc(regraPessoaTxt(p) || 'Nenhuma')}</button></td>
-        <td>${ro ? '' : `<button class="btn btn-sm" data-up="${i}" title="Subir">↑</button> <button class="btn btn-sm" data-del="${i}" title="Remover">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="11" class="muted small">Nenhuma pessoa. ${colabsPosto.length ? `Este posto tem ${colabsPosto.length} colaborador(es) cadastrado(s).` : ''}</td></tr>`}
+        <td>${ro ? '' : `<button class="btn btn-sm" data-up="${i}" title="Subir">↑</button> <button class="btn btn-sm" data-del="${i}" title="Remover">✕</button>`}</td></tr>`).join('') || `<tr><td colspan="12" class="muted small">Nenhuma pessoa. ${colabsPosto.length ? `Este posto tem ${colabsPosto.length} colaborador(es) cadastrado(s).` : ''}</td></tr>`}
       </tbody></table></div>
       ${ro ? '' : `<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ink" id="c-ir">Ir para a grade →</button></div>`}
     </div>`;
@@ -334,8 +335,9 @@ function abaConfig() {
   $('esp-add').onclick = () => { S.ed.especiais.push({ data: e.data_inicio, meta: null, todas: false, descricao: '' }); sujar(); telaEditor(); };
   document.querySelectorAll('[data-p]').forEach(inp => inp.onchange = () => {
     const [i, k] = inp.dataset.p.split('|'); const p = S.ed.pessoas[i];
-    if (inp.type === 'checkbox') { p[k] = inp.checked; if (k === 'dia_extra' && inp.checked) S.ed.pessoas.forEach((o, j) => { if (j !== Number(i)) o.dia_extra = false; }); }
+    if (inp.type === 'checkbox') p[k] = inp.checked;
     else if (k === 'dias_antes') p[k] = Math.max(0, Math.min(31, Number(inp.value) || 0));
+    else if (k === 'semana_antes') p[k] = inp.value === '' ? null : Math.max(0, Math.min(6, Number(inp.value) || 0));
     else p[k] = inp.value || null;
     if (k === 'nome' && !p.nome) p.nome = 'Sem nome';
     if (k === 'ativo_de' || k === 'ativo_ate') normalizar(S.ed);
@@ -348,7 +350,8 @@ function abaConfig() {
   $('p-prov').onclick = () => { adicionarPessoa({ provisorio: true, nome: provisorioNome() }); telaEditor(); };
   $('p-sem').onclick = () => modal('Pessoa sem cadastro', `<p class="small" style="line-height:1.5;margin-bottom:10px">Para quem acabou de entrar e ainda não está no cadastro do portal. Ela entra na escala normalmente; quando for cadastrada, use “Trocar pela pessoa cadastrada” no menu ⋯ da linha — a escala dela não muda.</p><div class="fld"><label>Nome na escala</label><input id="sc-n" placeholder="Ex.: Rosana"></div>`,
     [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Incluir', cls: 'btn-gold', fn: o => { const n = o.querySelector('#sc-n').value.trim(); if (!n) return toast('Digite o nome.', true); o.remove(); adicionarPessoa({ provisorio: true, nome: n }); telaEditor(); } }]);
-  $('p-ant').onclick = usarAnterior;
+  $('p-ant').onclick = () => usarAnterior(true);
+  $('p-rod').onclick = () => usarAnterior(false);
   $('c-ir').onclick = () => { if (!e.posto_id) return toast('Escolha o posto.', true); if (!S.ed.pessoas.length) return toast('Inclua ao menos uma pessoa.', true); S.aba = 'grade'; telaEditor(); };
 }
 const primeiroNome = n => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 && p[0].length <= 3 ? p.slice(0, 2).join(' ') : cap(p[0].toLowerCase()); };
@@ -380,21 +383,41 @@ function escolherColaboradora(cb, titulo) {
   o.querySelector('#cb-q').oninput = desenhar; o.querySelector('#cb-todos').onchange = ev => { todos = ev.target.checked; desenhar(); };
   desenhar(); o.querySelector('#cb-q').focus();
 }
-async function usarAnterior() {
+async function usarAnterior(completo) {
   const e = S.ed.escala; if (!e.posto_id) return toast('Escolha o posto primeiro.', true);
   try {
     const snap = await rpc('esc_anterior', { p_posto: e.posto_id, p_funcao: e.funcao, p_inicio: e.data_inicio });
     if (!snap || !snap.escala) return toast(`Não há escala de ${e.funcao} deste posto terminando em ${fdy(U.somar(e.data_inicio, -1))}.`, true);
     const ant = deSnapshot(snap); const fim = ant.escala.data_fim;
     const domAnt = U.somar(e.data_inicio, -U.dow(e.data_inicio));   // domingo anterior ao início
+    if (!S.ed.pessoas.length) ant.pessoas.forEach(p => adicionarPessoa({ colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, turno: p.turno, dias_fixos: p.dias_fixos, conta_cobertura: p.conta_cobertura }));
+    const par = p => ant.pessoas.find(x => (p.colaborador_id && x.colaborador_id === p.colaborador_id) || x.nome === p.nome);
     let n = 0;
-    if (!S.ed.pessoas.length) ant.pessoas.forEach(p => adicionarPessoa({ colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, turno: p.turno }));
-    S.ed.pessoas.forEach(p => {
-      const a = ant.pessoas.find(x => (p.colaborador_id && x.colaborador_id === p.colaborador_id) || x.nome === p.nome); if (!a) return;
+    if (completo) S.ed.pessoas.forEach(p => {
+      const a = par(p); if (!a) return;
       const g = ant.grade[a.chave] || {}; let run = 0; for (let d = fim; g[d] === 'T'; d = U.somar(d, -1)) run++;
-      p.dias_antes = run; p.dom_antes = g[domAnt] === 'T'; n++;
+      p.dias_antes = run; p.dom_antes = g[domAnt] === 'T';
+      const seg = U.somar(e.data_inicio, 1 - U.dow(e.data_inicio)); let sem = 0;
+      for (let d = seg; d < e.data_inicio; d = U.somar(d, 1)) if (g[d] === 'T') sem++;
+      p.semana_antes = U.dow(e.data_inicio) === 1 ? null : sem; n++;
     });
-    sujar(); telaEditor(); toast(`Dias antes do início preenchidos para ${n} pessoa(s) a partir da escala anterior.`);
+    // rodízio do dia a mais: quem teve mais folgas na escala anterior fica com o dia a mais agora
+    const folgas = {}; S.ed.pessoas.forEach(p => { const a = par(p); if (a && !Object.keys(p.dias_fixos || {}).length) folgas[p.chave] = Object.values(ant.grade[a.chave] || {}).filter(v => v === 'F').length; });
+    const vals = Object.values(folgas); let msgRod = '';
+    if (vals.length > 1 && Math.max(...vals) > Math.min(...vals)) {
+      const mx = Math.max(...vals);
+      S.ed.pessoas.forEach(p => { p.dia_extra = folgas[p.chave] === mx; });
+      const quem = S.ed.pessoas.filter(p => p.dia_extra).map(p => p.nome);
+      msgRod = `Dia a mais agora: ${juntar(quem)} (tiveram ${mx} folgas na escala anterior; as demais, ${Math.min(...vals)}).`;
+    } else if (vals.length) {
+      // mês anterior empatado: o dia a mais fica com quem estava marcado e não chegou a usar
+      const marc = S.ed.pessoas.filter(p => { const a = par(p); return a && a.dia_extra && folgas[p.chave] != null; });
+      if (marc.length) { S.ed.pessoas.forEach(p => { if (folgas[p.chave] != null) p.dia_extra = marc.includes(p); });
+        msgRod = `Na escala anterior todas tiveram ${vals[0]} folgas (o mês dividiu igual). O dia a mais continua com ${juntar(marc.map(p => p.nome))}.`; }
+      else msgRod = `Na escala anterior todas tiveram ${vals[0]} folgas: nada a alternar.`;
+    } else msgRod = 'Nenhuma pessoa desta escala estava na anterior.';
+    sujar(); telaEditor();
+    toast((completo ? `Dias antes do início preenchidos para ${n} pessoa(s). ` : '') + msgRod + ' Gere a escala para aplicar.');
   } catch (er) { falha(er); }
 }
 
@@ -623,7 +646,7 @@ function abaGrade() {
   const R = M.resumo(A.ctx, ed.grade);
   const freeTot = ed.free.length, freeCusto = ed.free.reduce((a, f) => a + (Number(f.custo) || 0), 0);
   h += `<h2 class="t2" style="margin-top:6px">Resumo do período</h2><div class="resumo">${R.pessoas.map(r => `<div class="rs"><div class="n">${esc(r.nome)}</div><b>${r.T} dias trabalhados</b>
-      <div class="d">${r.F} folga(s) · ${r.domingos} domingo(s) trabalhado(s)${r.FER ? ` · ${r.FER} de férias` : ''}${r.AFA ? ` · ${r.AFA} de afastamento` : ''}${r.ATE ? ` · ${r.ATE} de atestado` : ''}</div></div>`).join('')}
+      <div class="d">${r.F} ${r.F === 1 ? 'folga' : 'folgas'} · ${r.domingos} ${r.domingos === 1 ? 'domingo trabalhado' : 'domingos trabalhados'}${r.FER ? ` · ${r.FER} de férias` : ''}${r.AFA ? ` · ${r.AFA} de afastamento` : ''}${r.ATE ? ` · ${r.ATE} de atestado` : ''}</div></div>`).join('')}
     <div class="rs"><div class="n">Free / volantes</div><b>${freeTot} diária(s)</b><div class="d">${freeCusto ? 'Custo previsto ' + brl(freeCusto) : 'Sem custo informado'}</div></div></div>`;
   $('aba').innerHTML = h;
   ligarGrade(ro);
@@ -685,7 +708,7 @@ function menuPessoa(ev, k) {
     { t: '⇅ Trocar a escala inteira com…', fn: () => escolherPessoa('Trocar a escala de ' + esc(p.nome) + ' com', k, o => { ['grade', 'trava', 'manual'].forEach(c => { [ed[c][k], ed[c][o]] = [ed[c][o], ed[c][k]]; }); normalizar(ed); sujar(); abaGrade(); }) },
     { t: '⇄ Trocar folga com…', fn: () => trocarFolga(k) },
     { t: '📌 Regra especial (dias fixos)…', fn: () => regraPessoa(k) },
-    { t: p.dia_extra ? '− Tirar o dia a mais' : '+1 Ficar com o dia a mais', fn: () => { ed.pessoas.forEach(o => o.dia_extra = o.chave === k ? !p.dia_extra : false); sujar(); abaGrade(); } },
+    { t: p.dia_extra ? '− Tirar o dia a mais' : '+1 Ficar com o dia a mais', fn: () => { p.dia_extra = !p.dia_extra; sujar(); abaGrade(); } },
     { t: '⏏ Sai da escala a partir de…', fn: () => sairNoMeio(k) },
     { t: '✕ Remover da escala', fn: async () => { if (await confirmar('Remover da escala?', `${esc(p.nome)} sai da escala, com todas as células dela.`, 'Remover', 'btn-err')) { removerPessoa(k); abaGrade(); } } }
   ]);
@@ -809,7 +832,7 @@ function payload() {
   return { escala: { posto_id: e.posto_id, funcao: e.funcao, jornada_id: e.jornada_id, regras: e.regras, data_inicio: e.data_inicio, data_fim: e.data_fim, metas: e.metas, titulo: e.titulo, status: e.status, obs: e.obs },
     participantes: ed.pessoas.map((p, i) => ({ id: p.id || p.chave, chave: p.chave, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: !!p.provisorio, ordem: i + 1, turno: turnosOn(e.regras) ? (p.turno || 'D') : null,
       ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra,
-      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false })),
+      dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false, semana_antes: p.semana_antes == null || p.semana_antes === '' ? null : Number(p.semana_antes) })),
     celulas, especiais: ed.especiais.filter(x => x.data), free: ed.free.map(f => ({ data: f.data, freelancer_id: f.freelancer_id, nome: f.nome, turno: f.turno, motivo: f.motivo, cobre_chave: f.cobre_chave, custo: f.custo, obs: f.obs })) };
 }
 async function salvar() {
@@ -988,40 +1011,105 @@ const CSS_IMPRESSAO = `
 .folha .leg{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:7.5px;color:#6b675e;align-items:center}
 .folha .leg i{display:inline-block;width:9px;height:9px;border:1px solid #d7d3c8;border-radius:2px;margin-right:4px;vertical-align:-1px;background:#fff}
 .folha .leg i.f{background:#FBF1D6}.folha .leg i.l-fer{background:#DDE8F5}.folha .leg i.l-afa{background:#E8E1F3}.folha .leg i.l-ate{background:#F4D0CC}.folha .fim{break-inside:avoid;page-break-inside:avoid}`;
-function abrirImpressao(modo) {
+/* calendário do posto para impressão: A4 deitada, um mês por folha */
+function htmlCalendario() {
+  const ed = S.ed, e = ed.escala, j = jornadaAtual(), posto = S.pmap[e.posto_id] || {};
+  const ctx = ctxDe(ed); const P = M.preparar(ctx); const cob = M.cobertura(ctx, ed.grade); const R = M.resumo(ctx, ed.grade);
+  const turnos = P.chaves.length > 1;
+  const freeDia = {}; ed.free.forEach(f => (freeDia[f.data] = freeDia[f.data] || []).push(f));
+  const usados = new Set(); ed.pessoas.forEach(p => Object.values(ed.grade[p.chave]).forEach(v => usados.add(v)));
+  let h = '';
+  mesesDo(e.data_inicio, e.data_fim).forEach(([y, m], mi) => {
+    const pri = `${y}-${String(m).padStart(2, '0')}-01`, ult = U.iso(new Date(Date.UTC(y, m, 0)));
+    h += `<section class="cal-pg${mi ? ' quebra' : ''}"><div class="kick">${esc((posto.nome || '').toUpperCase())} · ${esc(String(e.funcao).toUpperCase())}</div>
+      <div class="cab"><h1>${j.tipo === 'ciclo' ? 'Calendário de Plantões' : 'Calendário de Folgas'} — ${cap(MESES[m - 1])}/${y}</h1>
+      <div class="sub">Jornada ${esc(j.nome)} · ${quem(e.funcao, ed.pessoas.length)} · ${fdy(e.data_inicio > pri ? e.data_inicio : pri)} a ${fdy(e.data_fim < ult ? e.data_fim : ult)}</div></div><div class="rule"></div>
+      <div class="cg">${[1, 2, 3, 4, 5, 6, 7].map(i => `<div class="hd ${i === 7 ? 'dom' : ''}">${U.NOME_DIA_LONGO[i][0].toUpperCase() + U.NOME_DIA_LONGO[i].slice(1)}</div>`).join('')}`;
+    const ini = U.somar(pri, 1 - U.dow(pri)), fimG = U.somar(ult, 7 - U.dow(ult));
+    const linhas = (U.intervalo(ini, fimG).length / 7), alt = (linhas >= 6 ? 26 : 31.5);   // altura da célula (mm) para encher a folha deitada
+    for (let d = ini; d <= fimG; d = U.somar(d, 1)) {
+      const doMes = d.slice(0, 7) === pri.slice(0, 7), dentro = d >= e.data_inicio && d <= e.data_fim;
+      if (!doMes || !dentro) { h += `<div class="cd fora" style="min-height:${alt}mm"><b>${doMes ? Number(d.slice(8)) : ''}</b></div>`; continue; }
+      const trab = ed.pessoas.filter(p => ed.grade[p.chave][d] === 'T'), fol = ed.pessoas.filter(p => ed.grade[p.chave][d] === 'F');
+      const aus = ed.pessoas.filter(p => U.AUSENCIAS.includes(ed.grade[p.chave][d]));
+      const esp = P.especiais[d];
+      const badge = P.chaves.map(k => `<span class="np${cob[d][k] < P.meta[d][k] ? ' baixo' : ''}">${turnos ? k + ' ' : ''}${cob[d][k]}</span>`).join('');
+      h += `<div class="cd ${U.dow(d) === 7 ? 'dom' : ''}" style="min-height:${alt}mm"><div class="dn"><b>${Number(d.slice(8))}</b>${esp ? `<i>${esc(esp.descricao || 'especial')}</i>` : ''}<span class="bd">${badge}</span></div>
+        <div class="tr">${trab.map(p => esc(p.nome) + (turnos ? ` <small>${p.turno === 'N' ? 'N' : 'D'}</small>` : '')).join(' · ')}</div>
+        ${(freeDia[d] || []).length ? `<div class="fz">Free: ${freeDia[d].map(f => esc(f.nome)).join(', ')}</div>` : ''}
+        ${fol.length ? `<div class="fo">Folga: ${fol.map(p => esc(p.nome)).join(', ')}</div>` : ''}
+        ${aus.map(p => `<div class="au ${ed.grade[p.chave][d]}">${ESTADO_LONGO[ed.grade[p.chave][d]]}: ${esc(p.nome)}</div>`).join('')}</div>`;
+    }
+    h += `</div>`;
+    if (mi === mesesDo(e.data_inicio, e.data_fim).length - 1) {
+      h += `<div class="rod"><div class="tt">${R.pessoas.map(r => `<span><b>${esc(r.nome)}</b> ${r.T} dias trabalhados · ${r.F} ${r.F === 1 ? 'folga' : 'folgas'}</span>`).join('')}</div>
+        <div class="lg"><span><i class="n"></i>Número no canto = pessoas no posto${P.chaves.length === 1 ? '' : ' por turno'}</span><span><i class="f"></i>Folga</span>${usados.has('FER') ? '<span><i class="l-fer"></i>Férias</span>' : ''}${usados.has('AFA') ? '<span><i class="l-afa"></i>Afastamento</span>' : ''}${usados.has('ATE') ? '<span><i class="l-ate"></i>Atestado</span>' : ''}${e.obs ? `<span>${esc(e.obs)}</span>` : ''}</div></div>`;
+    }
+    h += `</section>`;
+  });
+  return h;
+}
+const CSS_CALENDARIO = `
+.folha.pais{width:297mm;min-height:210mm;padding:9mm 10mm}
+.folha .cal-pg .cab{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}.folha .cal-pg h1{font-size:20px;margin:2px 0}
+.folha .cal-pg .rule{margin:6px 0 9px}
+.folha .cg{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid #E4E1D8;border-radius:7px;overflow:hidden}
+.folha .cg .hd{background:#0D0D0D;color:#fff;font-size:8.5px;font-weight:600;text-align:center;padding:5px 0;letter-spacing:.04em}.folha .cg .hd.dom{color:#D4AF37}
+.folha .cd{border-top:1px solid #EFECE4;border-left:1px solid #EFECE4;min-height:26mm;padding:4px 6px;font-size:8.6px;line-height:1.4;color:#2C2A26;overflow:hidden}
+.folha .cd:nth-child(7n+1){border-left:0}.folha .cd.dom{background:#faf8f2}.folha .cd.fora{background:#F3F1EC;color:#b3ad9f}
+.folha .cd .dn{display:flex;align-items:center;gap:4px;margin-bottom:3px}.folha .cd .dn b{font-size:13px;font-family:'Playfair Display',Georgia,serif}
+.folha .cd .dn i{font-style:normal;font-size:6.5px;color:#A67C1E;font-weight:700;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folha .cd .bd{margin-left:auto;display:flex;gap:2px}.folha .cd .np{background:#1A1A1A;color:#D4AF37;font-weight:700;font-size:8.5px;border-radius:6px;padding:0 6px}.folha .cd .np.baixo{background:#B3261E;color:#fff}
+.folha .cd .tr small{color:#A67C1E;font-weight:700}
+.folha .cd .fo{background:#FBF1D6;color:#8A6206;font-weight:700;border-radius:3px;padding:1px 4px;margin-top:3px}
+.folha .cd .fz{color:#2a4f7a;font-weight:700;margin-top:2px}
+.folha .cd .au{border-radius:3px;padding:1px 4px;margin-top:2px;font-weight:700}.folha .cd .au.FER{background:#DDE8F5;color:#2a4f7a}.folha .cd .au.AFA{background:#E8E1F3;color:#5b3f8a}.folha .cd .au.ATE{background:#F4D0CC;color:#9b2c20}
+.folha .cal-pg .rod{display:flex;justify-content:space-between;gap:12px;margin-top:7px;font-size:8.6px;color:#5c5446;flex-wrap:wrap}
+.folha .cal-pg .tt{display:flex;gap:12px;flex-wrap:wrap}.folha .cal-pg .lg{display:flex;gap:10px;flex-wrap:wrap}
+.folha .cal-pg .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px;border:1px solid #d7d3c8}.folha .cal-pg .lg i.n{background:#1A1A1A}.folha .cal-pg .lg i.f{background:#FBF1D6}
+.folha .cal-pg .lg i.l-fer{background:#DDE8F5}.folha .cal-pg .lg i.l-afa{background:#E8E1F3}.folha .cal-pg .lg i.l-ate{background:#F4D0CC}
+.folha .cal-pg.quebra{break-before:page;page-break-before:always;margin-top:14mm}`;
+function abrirImpressao(modo, tipo) {
   const ed = S.ed;
   if (!ed.escala.posto_id || !ed.pessoas.length) return toast('Monte a escala antes de exportar.', true);
+  tipo = tipo || 'escala';
   const o = document.createElement('div'); o.className = 'imp-ovl';
-  o.innerHTML = `<style>${CSS_IMPRESSAO}
+  const montar = () => {
+    const pais = tipo === 'calendario';
+    o.innerHTML = `<style>${CSS_IMPRESSAO}${CSS_CALENDARIO}
     .imp-ovl{position:fixed;inset:0;background:#55534d;z-index:250;overflow:auto;padding:58px 0 40px}
     .imp-bar{position:fixed;top:0;left:0;right:0;height:50px;background:#0D0D0D;border-bottom:2px solid #D4AF37;display:flex;align-items:center;gap:8px;padding:0 16px;z-index:260}
     .imp-bar span{color:#fff;font-weight:700;font-size:13px;flex:1}
+    .imp-bar .tp{display:flex;background:#1f1f1f;border-radius:9px;padding:3px;gap:3px}.imp-bar .tp button{border:0;background:none;color:#cfcabd;font:inherit;font-size:12px;font-weight:600;padding:6px 10px;border-radius:7px;cursor:pointer}.imp-bar .tp button.on{background:#D4AF37;color:#111}
     .imp-ovl .folha{box-shadow:0 10px 40px rgba(0,0,0,.35)}
-    @media print{@page{size:A4;margin:11mm 11mm 12mm}body>*:not(.imp-ovl){display:none!important}.imp-ovl{position:static;background:#fff;padding:0;overflow:visible}.imp-bar{display:none!important}.imp-ovl .folha{box-shadow:none;min-height:0;width:auto;padding:0}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+    @media print{@page{size:A4 ${pais ? 'landscape' : 'portrait'};margin:${pais ? '8mm 9mm' : '11mm 11mm 12mm'}}body>*:not(.imp-ovl){display:none!important}.imp-ovl{position:static;background:#fff;padding:0;overflow:visible}.imp-bar{display:none!important}.imp-ovl .folha{box-shadow:none;min-height:0;width:auto;padding:0}.folha .cal-pg.quebra{margin-top:0}html,body{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style>
-    <div class="imp-bar"><span>Escala para impressão · fundo branco, A4</span>
+    <div class="imp-bar"><span>${pais ? 'Calendário do posto · A4 deitada' : 'Escala semanal · A4 em pé'} · fundo branco</span>
+      <div class="tp"><button data-t="escala" class="${pais ? '' : 'on'}">Escala semanal</button><button data-t="calendario" class="${pais ? 'on' : ''}">Calendário (deitada)</button></div>
       <button class="btn btn-gold" data-a="pdf">🖨 Imprimir / Salvar PDF</button><button class="btn" data-a="png">🖼 Baixar PNG</button><button class="btn" data-a="x">Fechar</button></div>
-    <div class="folha" id="folha">${htmlImpressao()}</div>`;
-  document.body.appendChild(o);
+    <div class="folha ${pais ? 'pais' : ''}" id="folha">${pais ? htmlCalendario() : htmlImpressao()}</div>`;
+    o.querySelector('[data-a="x"]').onclick = fechar;
+    o.querySelector('[data-a="pdf"]').onclick = () => window.print();
+    o.querySelector('[data-a="png"]').onclick = () => baixarPNG(o.querySelector('#folha'), tipo);
+    o.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipo = b.dataset.t; montar(); });
+  };
   const fechar = () => o.remove();
-  o.querySelector('[data-a="x"]').onclick = fechar;
-  o.querySelector('[data-a="pdf"]').onclick = () => window.print();
-  o.querySelector('[data-a="png"]').onclick = () => baixarPNG(o.querySelector('#folha'));
+  document.body.appendChild(o); montar();
   document.addEventListener('keydown', function f(e) { if (e.key === 'Escape') { fechar(); document.removeEventListener('keydown', f); } });
-  if (modo === 'png') setTimeout(() => baixarPNG(o.querySelector('#folha')), 300);
+  if (modo === 'png') setTimeout(() => baixarPNG(o.querySelector('#folha'), tipo), 300);
 }
-function nomeArquivo(ext) {
+function nomeArquivo(ext, tipo) {
   const e = S.ed.escala; const posto = (S.pmap[e.posto_id] || {}).nome || 'posto';
-  return `Escala_${String(e.funcao).replace(/\s+/g, '_')}_${tituloPeriodo(e).replace(/[\/ ]+/g, '_')}_${posto.replace(/\s+/g, '_')}.${ext}`;
+  return `${tipo === 'calendario' ? 'Calendario' : 'Escala'}_${String(e.funcao).replace(/\s+/g, '_')}_${tituloPeriodo(e).replace(/[\/ ]+/g, '_')}_${posto.replace(/\s+/g, '_')}.${ext}`;
 }
 function carregarScript(src) { return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Não foi possível carregar ' + src)); document.head.appendChild(s); }); }
-async function baixarPNG(el) {
+async function baixarPNG(el, tipo) {
   try {
     toast('Gerando a imagem…');
     await carregarScript('/portal/_comum/vendor/html2canvas.min.js');
     await document.fonts.ready;
     const cv = await window.html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-    const a = document.createElement('a'); a.download = nomeArquivo('png'); a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'); a.download = nomeArquivo('png', tipo); a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
     toast('Imagem baixada.');
   } catch (e) { falha(e); }
 }
