@@ -38,7 +38,8 @@ function msgErro(e) {
 const falha = e => { console.error(e); toast(msgErro(e), true); };
 async function q(p) { const r = await p; if (r.error) throw r.error; return r.data; }
 const rpc = (fn, args) => q(sb.rpc(fn, args || {}));
-let _seq = 0; const novaChave = () => 'n' + Date.now().toString(36) + (++_seq);
+// id de pessoa gerado aqui e mantido no banco (as regras por pessoa apontam para ele)
+const novaChave = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
 
 function modal(titulo, corpo, botoes, opts) {
   opts = opts || {};
@@ -271,6 +272,7 @@ function abaConfig() {
       </div>
       <div class="secao"><h3>Regras desta escala · jornada ${esc(j.nome || '')}</h3>${regrasHTML(regras, j.tipo, ro, 'r')}
         <div class="tiny muted" style="margin-top:6px">As regras vêm da jornada e podem ser ajustadas só para esta escala. ${ro ? '' : '<a href="#" id="r-reset">Voltar às regras da jornada</a>'}</div></div>
+      <div class="secao"><h3>Regras personalizadas</h3>${listaRegrasHTML(e.regras, ro, ed.pessoas)}</div>
       <div class="secao"><h3>Metas de cobertura · mínimo no posto por dia</h3>
         <div class="metas"><span></span>${[1, 2, 3, 4, 5, 6, 7].map(i => `<b>${DIAS[i]}</b>`).join('')}
         ${chaves.map(k => `<span class="small b">${k === 'U' ? 'No posto' : TURNO[k]}</span>${[1, 2, 3, 4, 5, 6, 7].map(i => `<input type="number" min="0" max="50" data-meta="${k}|${i}" value="${(e.metas[k] || {})[i] ?? 0}" ${dis}>`).join('')}`).join('')}</div></div>
@@ -285,13 +287,13 @@ function abaConfig() {
     </div>
     <div class="card" style="margin-top:14px">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 class="t2" style="margin:0;flex:1">Pessoas da escala</h2>
-        ${ro ? '' : `<button class="btn btn-sm" id="p-colab">+ Colaboradora</button><button class="btn btn-sm" id="p-prov">+ Provisória (vaga)</button><button class="btn btn-sm" id="p-ant" title="Usa a escala anterior deste posto e função para preencher os dias trabalhados antes do início">↺ Usar a escala anterior</button>`}</div>
+        ${ro ? '' : `<button class="btn btn-sm" id="p-colab">+ Colaboradora</button><button class="btn btn-sm" id="p-prov">+ Vaga (AUX.+)</button><button class="btn btn-sm" id="p-sem" title="Pessoa que ainda não está cadastrada no portal">+ Sem cadastro</button><button class="btn btn-sm" id="p-ant" title="Usa a escala anterior deste posto e função para preencher os dias trabalhados antes do início">↺ Usar a escala anterior</button>`}</div>
       <div class="tiny muted" style="margin:4px 0 8px">“Dias antes” = dias seguidos trabalhados até a véspera do início, para não estourar o máximo de dias seguidos na virada. “Dia a mais” = quem fica com o dia extra quando o total não divide igual.</div>
       <div style="overflow-x:auto"><table class="tb" style="min-width:900px"><thead><tr><th style="width:28px"></th><th>Nome na escala</th><th>Vínculo</th>${turnosOn(regras) ? '<th style="width:110px">Turno</th>' : ''}<th style="width:140px">Entra em</th><th style="width:140px">Sai em</th><th style="width:90px">Dias antes</th><th style="width:110px">Dom. anterior</th><th style="width:90px">Dia a mais</th><th style="width:150px">Regra especial</th><th style="width:70px"></th></tr></thead><tbody>
       ${ed.pessoas.map((p, i) => `<tr>
         <td class="muted">${i + 1}</td>
         <td><input data-p="${i}|nome" value="${esc(p.nome)}" ${dis}></td>
-        <td class="small">${p.provisorio ? '<span class="pill" style="background:var(--warn-b);color:var(--warn)">Provisória</span>' : esc((S.cmap[p.colaborador_id] || {}).funcao || 'Colaboradora') + (S.cmap[p.colaborador_id] && S.cmap[p.colaborador_id].posto_id !== e.posto_id ? ' · ' + esc((S.pmap[S.cmap[p.colaborador_id].posto_id] || {}).nome || '') : '')}</td>
+        <td class="small">${p.provisorio ? `<span class="pill" style="background:var(--warn-b);color:var(--warn)">${/^(AUX|VAGA)\./.test(p.nome) ? 'Vaga' : 'Sem cadastro'}</span>` : esc((S.cmap[p.colaborador_id] || {}).funcao || 'Colaboradora') + (S.cmap[p.colaborador_id] && S.cmap[p.colaborador_id].posto_id !== e.posto_id ? ' · ' + esc((S.pmap[S.cmap[p.colaborador_id].posto_id] || {}).nome || '') : '')}</td>
         ${turnosOn(regras) ? `<td><select data-p="${i}|turno" ${dis}><option value="D" ${p.turno !== 'N' ? 'selected' : ''}>Diurno</option><option value="N" ${p.turno === 'N' ? 'selected' : ''}>Noturno</option></select></td>` : ''}
         <td><input type="date" data-p="${i}|ativo_de" value="${p.ativo_de || ''}" min="${e.data_inicio}" max="${e.data_fim}" ${dis}></td>
         <td><input type="date" data-p="${i}|ativo_ate" value="${p.ativo_ate || ''}" min="${e.data_inicio}" max="${e.data_fim}" ${dis}></td>
@@ -320,6 +322,7 @@ function abaConfig() {
     sujar(); telaEditor();
   };
   ligarRegras('r', e.regras, () => { if (turnosOn(e.regras) !== !!e.metas.D) e.metas = metasPadrao({ tipo: jornadaAtual().tipo, regras: e.regras }); sujar(); telaEditor(); });
+  ligarListaRegras(e.regras, ed.pessoas, () => { sujar(); telaEditor(); });
   if ($('r-reset')) $('r-reset').onclick = ev => { ev.preventDefault(); e.regras = regrasDaJornada(jornadaAtual()); sujar(); telaEditor(); };
   document.querySelectorAll('[data-meta]').forEach(inp => inp.onchange = () => { const [k, i] = inp.dataset.meta.split('|'); e.metas[k] = e.metas[k] || {}; e.metas[k][i] = Math.max(0, Number(inp.value) || 0); sujar(); });
   document.querySelectorAll('[data-esp]').forEach(inp => inp.onchange = () => {
@@ -343,6 +346,8 @@ function abaConfig() {
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { const p = S.ed.pessoas[Number(b.dataset.del)]; if (!await confirmar('Remover da escala?', `${esc(p.nome)} sai da escala, com todas as células dela. Para tirar só a partir de uma data, use “Sai em”.`, 'Remover', 'btn-err')) return; removerPessoa(p.chave); telaEditor(); });
   $('p-colab').onclick = () => escolherColaboradora(c => { adicionarPessoa({ colaborador_id: c.id, nome: primeiroNome(c.nome) }); telaEditor(); });
   $('p-prov').onclick = () => { adicionarPessoa({ provisorio: true, nome: provisorioNome() }); telaEditor(); };
+  $('p-sem').onclick = () => modal('Pessoa sem cadastro', `<p class="small" style="line-height:1.5;margin-bottom:10px">Para quem acabou de entrar e ainda não está no cadastro do portal. Ela entra na escala normalmente; quando for cadastrada, use “Trocar pela pessoa cadastrada” no menu ⋯ da linha — a escala dela não muda.</p><div class="fld"><label>Nome na escala</label><input id="sc-n" placeholder="Ex.: Rosana"></div>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Incluir', cls: 'btn-gold', fn: o => { const n = o.querySelector('#sc-n').value.trim(); if (!n) return toast('Digite o nome.', true); o.remove(); adicionarPessoa({ provisorio: true, nome: n }); telaEditor(); } }]);
   $('p-ant').onclick = usarAnterior;
   $('c-ir').onclick = () => { if (!e.posto_id) return toast('Escolha o posto.', true); if (!S.ed.pessoas.length) return toast('Inclua ao menos uma pessoa.', true); S.aba = 'grade'; telaEditor(); };
 }
@@ -357,6 +362,7 @@ function removerPessoa(chave) {
   const ed = S.ed; ed.pessoas = ed.pessoas.filter(p => p.chave !== chave);
   delete ed.grade[chave]; delete ed.trava[chave]; delete ed.manual[chave];
   ed.free.forEach(f => { if (f.cobre_chave === chave) f.cobre_chave = null; });
+  const pr = (ed.escala.regras || {}).personalizadas; if (pr) ed.escala.regras.personalizadas = pr.filter(rg => rg.a !== chave && rg.b !== chave).map(rg => rg.pessoas ? Object.assign(rg, { pessoas: rg.pessoas.filter(x => x !== chave) }) : rg);
   normalizar(ed); sujar();
 }
 function escolherColaboradora(cb, titulo) {
@@ -435,6 +441,90 @@ function regraPessoa(k) {
   desenhar();
 }
 
+/* ---------------------------------------------------------- regras personalizadas (modelos) */
+const nomePessoa = k => ((S.ed && S.ed.pessoas.find(p => p.chave === k)) || {}).nome || '(pessoa removida)';
+function listaRegrasHTML(regras, ro, pessoas) {
+  const l = (regras.personalizadas || []);
+  const linhas = l.map((rg, i) => { const n = M.normRegras([Object.assign({}, rg, { on: true })])[0]; return `<tr${rg.on === false ? ' style="opacity:.5"' : ''}>
+    <td><b>${esc(rg.texto || (n ? M.descreverRegra(n, nomePessoa) : 'Regra incompleta'))}</b></td>
+    <td style="width:120px">${rg.obrigatoria === false ? '<span class="pill" style="background:var(--warn-b);color:var(--warn)">Preferência</span>' : '<span class="pill" style="background:var(--err-b);color:var(--err)">Obrigatória</span>'}</td>
+    <td style="width:210px">${ro ? '' : `<label class="chk tiny" style="display:inline-flex"><input type="checkbox" data-rgon="${i}" ${rg.on !== false ? 'checked' : ''}> Ligada</label> <button class="btn btn-sm" data-rged="${i}">Editar</button> <button class="btn btn-sm" data-rgdel="${i}">✕</button>`}</td></tr>`; }).join('');
+  return `<table class="tb" style="max-width:860px">${linhas || '<tr><td class="muted small">Nenhuma regra personalizada. Use os modelos para criar regras como “sem folgas consecutivas”, “no máximo 2 sábados por mês” ou “Fulana e Beltrana não folgam juntas”.</td></tr>'}</table>
+    ${ro ? '' : `<button class="btn btn-sm" data-rgnova style="margin-top:8px">+ Regra</button>`}`;
+}
+function ligarListaRegras(regras, pessoas, aoMudar, raiz) {
+  raiz = raiz || document;
+  regras.personalizadas = regras.personalizadas || [];
+  const l = regras.personalizadas;
+  raiz.querySelectorAll('[data-rgon]').forEach(c => c.onchange = () => { l[Number(c.dataset.rgon)].on = c.checked; aoMudar(); });
+  raiz.querySelectorAll('[data-rgdel]').forEach(b => b.onclick = () => { l.splice(Number(b.dataset.rgdel), 1); aoMudar(); });
+  raiz.querySelectorAll('[data-rged]').forEach(b => b.onclick = () => construtorRegra(l[Number(b.dataset.rged)], pessoas, rg => { l[Number(b.dataset.rged)] = rg; aoMudar(); }));
+  raiz.querySelectorAll('[data-rgnova]').forEach(b => b.onclick = () => construtorRegra(null, pessoas, rg => { l.push(rg); aoMudar(); }));
+}
+const ATALHOS_REGRA = [
+  ['Sem folgas consecutivas', { tipo: 'sequencia', estado: 'F', limite: 'max', n: 1 }],
+  ['Folgas sempre em dupla', { tipo: 'sequencia', estado: 'F', limite: 'min', n: 2 }],
+  ['Sem dia de trabalho isolado', { tipo: 'sequencia', estado: 'T', limite: 'min', n: 2 }],
+  ['Máx. 2 sábados por mês', { tipo: 'janela', dias: [6], estado: 'T', limite: 'max', n: 2, janela: { tipo: 'mes', n: 1 } }],
+  ['Folga no domingo a cada 3 semanas', { tipo: 'janela', dias: [7], estado: 'F', limite: 'min', n: 1, janela: { tipo: 'semanas', n: 3 } }],
+  ['Duas pessoas não folgam juntas', { tipo: 'par', estado: 'F' }]
+];
+function construtorRegra(atual, pessoas, aoSalvar) {
+  const rg = JSON.parse(JSON.stringify(atual || { tipo: 'sequencia', estado: 'F', limite: 'max', n: 1 }));
+  rg.dias = rg.dias || []; rg.janela = rg.janela || { tipo: 'semanas', n: 2 }; rg.pessoas = rg.pessoas || []; if (rg.obrigatoria == null) rg.obrigatoria = true; if (rg.on == null) rg.on = true;
+  const temPessoas = Array.isArray(pessoas) && pessoas.length;
+  let modo = rg.pessoas.length ? 'algumas' : 'todos';
+  const o = modal(atual ? 'Editar regra' : 'Nova regra', '<div id="rb"></div>', [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Salvar regra', cls: 'btn-gold', fn: o => {
+    const n = M.normRegras([Object.assign({}, rg, { on: true })])[0];
+    if (rg.tipo === 'janela' && !rg.dias.length) return toast('Marque ao menos um dia da semana.', true);
+    if (rg.tipo === 'par' && (!rg.a || !rg.b || rg.a === rg.b)) return toast('Escolha duas pessoas diferentes.', true);
+    if (rg.tipo !== 'par' && !(Number(rg.n) >= (rg.limite === 'min' ? 1 : 0))) return toast('Informe a quantidade.', true);
+    if (modo === 'todos') rg.pessoas = []; else if (rg.tipo !== 'par' && !rg.pessoas.length) return toast('Marque para quem a regra vale.', true);
+    if (!n) return toast('Regra incompleta.', true);
+    rg.id = rg.id || novaChave(); delete rg.texto;
+    if (rg.tipo !== 'janela') { delete rg.dias; delete rg.janela; }
+    if (rg.tipo === 'par') { delete rg.limite; delete rg.n; delete rg.pessoas; } else { delete rg.a; delete rg.b; }
+    o.remove(); aoSalvar(rg);
+  } }], { larga: true });
+  const sel = (id, ops, v) => `<select id="${id}">${ops.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const desenhar = () => {
+    const n = M.normRegras([Object.assign({}, rg, { on: true }, modo === 'todos' ? { pessoas: [] } : {})])[0];
+    const opP = v => (pessoas || []).map(p => `<option value="${p.chave}" ${p.chave === v ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
+    o.querySelector('#rb').innerHTML = `
+      <div class="tiny muted b" style="margin-bottom:6px">ATALHOS</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">${ATALHOS_REGRA.filter(([, a]) => a.tipo !== 'par' || temPessoas).map(([t], i) => `<button class="btn btn-sm" data-at="${i}">${t}</button>`).join('')}</div>
+      <div class="tiny muted b" style="margin-bottom:6px">FORMATO</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        ${[['sequencia', 'Dias seguidos'], ['janela', 'Dias da semana num período'], ['par', 'Duas pessoas']].filter(([k]) => k !== 'par' || temPessoas).map(([k, t]) => `<label class="regra" style="cursor:pointer"><input type="radio" name="rb-t" value="${k}" ${rg.tipo === k ? 'checked' : ''}><span class="nm">${t}</span></label>`).join('')}</div>
+      <div class="regra" style="flex-wrap:wrap;gap:8px;font-size:13px;line-height:2">
+        ${rg.tipo === 'sequencia' ? `No ${sel('rb-lim', [['max', 'máximo'], ['min', 'mínimo']], rg.limite)} <input type="number" id="rb-n" min="0" max="14" value="${rg.n ?? 1}"> dia(s) seguido(s) de ${sel('rb-est', [['F', 'folga'], ['T', 'trabalho']], rg.estado)}` : ''}
+        ${rg.tipo === 'janela' ? `Em ${[1, 2, 3, 4, 5, 6, 7].map(i => `<label class="chk tiny" style="display:inline-flex"><input type="checkbox" data-rbd="${i}" ${rg.dias.includes(i) ? 'checked' : ''}>${DIAS[i]}</label>`).join(' ')}, no ${sel('rb-lim', [['max', 'máximo'], ['min', 'mínimo']], rg.limite)} <input type="number" id="rb-n" min="0" max="31" value="${rg.n ?? 1}"> dia(s) de ${sel('rb-est', [['T', 'trabalho'], ['F', 'folga']], rg.estado)} ${sel('rb-jt', [['semanas', 'a cada'], ['mes', 'por mês']], rg.janela.tipo)} ${rg.janela.tipo === 'semanas' ? `<input type="number" id="rb-jn" min="1" max="8" value="${rg.janela.n}"> semana(s)` : ''}` : ''}
+        ${rg.tipo === 'par' ? `<select id="rb-a"><option value="">Pessoa A…</option>${opP(rg.a)}</select> e <select id="rb-b"><option value="">Pessoa B…</option>${opP(rg.b)}</select> não ${sel('rb-est', [['F', 'folgam'], ['T', 'trabalham']], rg.estado)} no mesmo dia` : ''}
+      </div>
+      ${rg.tipo !== 'par' && temPessoas ? `<div style="margin-top:12px"><div class="tiny muted b" style="margin-bottom:6px">VALE PARA</div><label class="chk"><input type="radio" name="rb-q" value="todos" ${modo === 'todos' ? 'checked' : ''}> Todas as pessoas da escala</label>
+        <label class="chk" style="margin-top:4px"><input type="radio" name="rb-q" value="algumas" ${modo === 'algumas' ? 'checked' : ''}> Só para: ${(pessoas || []).map(p => `<label class="chk tiny" style="display:inline-flex;margin-left:6px"><input type="checkbox" data-rbp="${p.chave}" ${rg.pessoas.includes(p.chave) ? 'checked' : ''} ${modo === 'todos' ? 'disabled' : ''}>${esc(p.nome)}</label>`).join('')}</label></div>` : ''}
+      <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap">
+        <label class="chk"><input type="radio" name="rb-o" value="1" ${rg.obrigatoria ? 'checked' : ''}> <b>Obrigatória</b> — alerta vermelho; o gerador não quebra</label>
+        <label class="chk"><input type="radio" name="rb-o" value="0" ${!rg.obrigatoria ? 'checked' : ''}> <b>Preferência</b> — alerta amarelo; o gerador tenta cumprir</label></div>
+      <div class="msg ok" style="margin-top:14px"><b>Como fica:</b> ${n ? esc(M.descreverRegra(n, nomePessoa)) : 'complete os campos'}.</div>`;
+    const q = sel => o.querySelector(sel);
+    o.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { const a = JSON.parse(JSON.stringify(ATALHOS_REGRA[Number(b.dataset.at)][1])); Object.assign(rg, { dias: [], janela: { tipo: 'semanas', n: 2 }, pessoas: rg.pessoas || [] }, a); desenhar(); });
+    o.querySelectorAll('[name=rb-t]').forEach(r => r.onchange = () => { rg.tipo = r.value; if (rg.tipo === 'janela' && !rg.dias.length) rg.dias = [7]; desenhar(); });
+    if (q('#rb-lim')) q('#rb-lim').onchange = ev => { rg.limite = ev.target.value; desenhar(); };
+    if (q('#rb-n')) q('#rb-n').onchange = ev => { rg.n = Math.max(0, Number(ev.target.value) || 0); desenhar(); };
+    if (q('#rb-est')) q('#rb-est').onchange = ev => { rg.estado = ev.target.value; desenhar(); };
+    if (q('#rb-jt')) q('#rb-jt').onchange = ev => { rg.janela.tipo = ev.target.value; desenhar(); };
+    if (q('#rb-jn')) q('#rb-jn').onchange = ev => { rg.janela.n = Math.max(1, Number(ev.target.value) || 1); desenhar(); };
+    if (q('#rb-a')) q('#rb-a').onchange = ev => { rg.a = ev.target.value; desenhar(); };
+    if (q('#rb-b')) q('#rb-b').onchange = ev => { rg.b = ev.target.value; desenhar(); };
+    o.querySelectorAll('[data-rbd]').forEach(c => c.onchange = () => { const i = Number(c.dataset.rbd); rg.dias = c.checked ? [...new Set(rg.dias.concat(i))].sort() : rg.dias.filter(x => x !== i); desenhar(); });
+    o.querySelectorAll('[name=rb-q]').forEach(r => r.onchange = () => { modo = r.value; if (modo === 'todos') rg.pessoas = []; desenhar(); });
+    o.querySelectorAll('[data-rbp]').forEach(c => c.onchange = () => { const k = c.dataset.rbp; rg.pessoas = c.checked ? [...new Set(rg.pessoas.concat(k))] : rg.pessoas.filter(x => x !== k); desenhar(); });
+    o.querySelectorAll('[name=rb-o]').forEach(r => r.onchange = () => { rg.obrigatoria = r.value === '1'; desenhar(); });
+  };
+  desenhar();
+}
+
 /* regras (usado na escala e no cadastro de jornadas) */
 const REGRAS_SEM = [['dias_semana', 'Dias trabalhados por semana', true], ['max_seguidos', 'Máximo de dias seguidos de trabalho', true], ['dom_alternado', 'Não trabalhar dois domingos seguidos', false],
   ['folgas_consecutivas', 'Folgas da semana consecutivas', false], ['semana_parcial', 'Semana parcial proporcional (início/fim no meio da semana)', false], ['considerar_anterior', 'Considerar os dias trabalhados antes do início', false]];
@@ -509,7 +599,7 @@ function abaGrade() {
       <table class="grade"><thead><tr><th>${turnos ? 'Pessoa · turno' : 'Pessoa'}</th>${dias7.map(d => { const esp = P.especiais[d]; return `<th class="${U.dow(d) === 7 ? 'dom' : ''} ${dentro(d) ? '' : 'fora'} ${esp ? 'esp' : ''}" ${esp ? `title="${esc(esp.descricao || 'Dia especial')}"` : ''}>${DIAS[U.dow(d)]}<small>${fd(d)}${esp ? ' ★' : ''}</small></th>`; }).join('')}</tr></thead><tbody>`;
     ed.pessoas.forEach(p => {
       const g = ed.grade[p.chave], tv = ed.trava[p.chave], mn = ed.manual[p.chave];
-      h += `<tr><td class="nm" draggable="${!ro}" data-nm="${p.chave}" title="${esc(p.nome)}">${esc(p.nome)}${p.provisorio ? '<span class="tg">vaga</span>' : ''}${turnos ? `<span class="tg">${p.turno === 'N' ? 'N' : 'D'}</span>` : ''}${p.dia_extra ? '<span class="tg" title="Fica com o dia a mais">+1</span>' : ''}${regraPessoaTxt(p) ? `<span class="tg" title="Regra especial${p.conta_cobertura === false ? ' · não conta na linha No posto' : ''}">${esc(regraPessoaTxt(p, true))}</span>` : ''}${ro ? '' : `<button class="mn" data-mn="${p.chave}">⋯</button>`}</td>`;
+      h += `<tr><td class="nm" draggable="${!ro}" data-nm="${p.chave}" title="${esc(p.nome)}">${esc(p.nome)}${p.provisorio ? `<span class="tg">${/^(AUX|VAGA)\./.test(p.nome) ? 'vaga' : 'sem cadastro'}</span>` : ''}${turnos ? `<span class="tg">${p.turno === 'N' ? 'N' : 'D'}</span>` : ''}${p.dia_extra ? '<span class="tg" title="Fica com o dia a mais">+1</span>' : ''}${regraPessoaTxt(p) ? `<span class="tg" title="Regra especial${p.conta_cobertura === false ? ' · não conta na linha No posto' : ''}">${esc(regraPessoaTxt(p, true))}</span>` : ''}${ro ? '' : `<button class="mn" data-mn="${p.chave}">⋯</button>`}</td>`;
       dias7.forEach(d => {
         const st = g[d];
         if (!dentro(d) || !st) { h += `<td class="x ${U.dow(d) === 7 ? 'dom' : ''}">—</td>`; return; }
@@ -590,7 +680,7 @@ function moverLinha(de, para) {
 function menuPessoa(ev, k) {
   const ed = S.ed, p = ed.pessoas.find(x => x.chave === k);
   menu(ev, [
-    p.provisorio ? { t: '👤 Trocar pela pessoa contratada', fn: () => escolherColaboradora(c => { p.colaborador_id = c.id; p.provisorio = false; p.nome = primeiroNome(c.nome); sujar(); telaEditor(); toast(`${p.nome} assumiu a escala da vaga.`); }, 'Quem foi contratada para esta vaga?') }
+    p.provisorio ? { t: '👤 Trocar pela pessoa cadastrada', fn: () => escolherColaboradora(c => { p.colaborador_id = c.id; p.provisorio = false; p.nome = primeiroNome(c.nome); sujar(); telaEditor(); toast(`${p.nome} assumiu esta linha da escala.`); }, 'Quem assume esta linha?') }
       : { t: '👤 Trocar a pessoa (mantém a escala)', fn: () => escolherColaboradora(c => { p.colaborador_id = c.id; p.nome = primeiroNome(c.nome); sujar(); telaEditor(); }, 'Quem assume esta linha?') },
     { t: '⇅ Trocar a escala inteira com…', fn: () => escolherPessoa('Trocar a escala de ' + esc(p.nome) + ' com', k, o => { ['grade', 'trava', 'manual'].forEach(c => { [ed[c][k], ed[c][o]] = [ed[c][o], ed[c][k]]; }); normalizar(ed); sujar(); abaGrade(); }) },
     { t: '⇄ Trocar folga com…', fn: () => trocarFolga(k) },
@@ -717,7 +807,7 @@ function payload() {
   const celulas = [];
   ed.pessoas.forEach(p => Object.entries(ed.grade[p.chave]).forEach(([d, st]) => celulas.push({ chave: p.chave, data: d, estado: st, travada: !!ed.trava[p.chave][d], manual: !!ed.manual[p.chave][d] })));
   return { escala: { posto_id: e.posto_id, funcao: e.funcao, jornada_id: e.jornada_id, regras: e.regras, data_inicio: e.data_inicio, data_fim: e.data_fim, metas: e.metas, titulo: e.titulo, status: e.status, obs: e.obs },
-    participantes: ed.pessoas.map((p, i) => ({ id: p.id, chave: p.chave, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: !!p.provisorio, ordem: i + 1, turno: turnosOn(e.regras) ? (p.turno || 'D') : null,
+    participantes: ed.pessoas.map((p, i) => ({ id: p.id || p.chave, chave: p.chave, colaborador_id: p.colaborador_id, nome: p.nome, provisorio: !!p.provisorio, ordem: i + 1, turno: turnosOn(e.regras) ? (p.turno || 'D') : null,
       ativo_de: p.ativo_de, ativo_ate: p.ativo_ate, dias_antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, dia_extra: !!p.dia_extra,
       dias_fixos: p.dias_fixos || {}, conta_cobertura: p.conta_cobertura !== false })),
     celulas, especiais: ed.especiais.filter(x => x.data), free: ed.free.map(f => ({ data: f.data, freelancer_id: f.freelancer_id, nome: f.nome, turno: f.turno, motivo: f.motivo, cobre_chave: f.cobre_chave, custo: f.custo, obs: f.obs })) };
@@ -840,6 +930,8 @@ function textosRegras(ed, P, cob) {
   else cards.push(['JORNADA', r.trabalha === 1 && r.folga === 1 ? 'Plantões de 12 horas com 36 de descanso: um dia de trabalho, um de folga.' + (r.turnos ? ' Rendição entre os turnos diurno e noturno.' : '') : `Ciclo de ${r.trabalha} dia(s) de trabalho e ${r.folga} de folga.`]);
   const fora = ed.pessoas.filter(p => p.conta_cobertura === false).map(p => p.nome);
   ed.pessoas.filter(p => regraPessoaTxt(p)).forEach(p => { const temDias = Object.keys(p.dias_fixos || {}).length; cards.push([String(p.nome).toUpperCase(), ((temDias ? cap(regraPessoaTxt(p)) + '.' : '') + (p.conta_cobertura === false ? ' Não entra na contagem de pessoas no posto.' : '')).trim()]); });
+  const pers = M.normRegras((e.regras || {}).personalizadas);
+  if (pers.length) cards.push(['OUTRAS REGRAS', pers.map(rg => rg.texto || M.descreverRegra(rg, nomePessoa)).join('; ') + '.']);
   if (ed.especiais.length) cards.push(['DIAS ESPECIAIS', ed.especiais.filter(x => x.data).map(x => `${fd(x.data)}${x.descricao ? ' (' + x.descricao + ')' : ''}: ${x.todas ? 'todas presentes' : (x.meta ?? '') + ' no posto'}`).join('; ') + '.']);
   return cards;
 }
@@ -1012,6 +1104,7 @@ function editarJornada(j) {
       <div class="fld"><label>Tipo</label><select id="j-tipo" ${ro || (j && j.padrao) ? 'disabled' : ''}><option value="semanal" ${d.tipo === 'semanal' ? 'selected' : ''}>Semanal (dias por semana, seg→dom)</option><option value="ciclo" ${d.tipo === 'ciclo' ? 'selected' : ''}>Ciclo (trabalha X, folga Y)</option></select></div>
       <div class="fld full"><label>Descrição</label><input id="j-desc" value="${esc(d.descricao || '')}" ${ro ? 'disabled' : ''}></div></div>
       <div class="secao"><h3>Regras</h3>${regrasHTML(d.regras, d.tipo, ro, 'jr')}</div>
+      <div class="secao"><h3>Regras personalizadas</h3>${listaRegrasHTML(d.regras, ro, null)}</div>
       <label class="chk" style="margin-top:12px"><input type="checkbox" id="j-ativo" ${d.ativo ? 'checked' : ''} ${ro ? 'disabled' : ''}> Jornada ativa (aparece na criação de escalas)</label>`;
     if (ro) return;
     o.querySelector('#j-tipo').onchange = ev => { d.nome = o.querySelector('#j-nome').value; d.tipo = ev.target.value;
@@ -1019,6 +1112,7 @@ function editarJornada(j) {
         : { dias_semana: { on: true, valor: 5 }, max_seguidos: { on: true, valor: 5 }, dom_alternado: { on: true }, folgas_consecutivas: { on: false }, semana_parcial: { on: true }, considerar_anterior: { on: true } };
       desenhar(); };
     ligarRegras('jr', d.regras, () => { d.nome = o.querySelector('#j-nome').value; desenhar(); });
+    ligarListaRegras(d.regras, null, () => { d.nome = o.querySelector('#j-nome').value; desenhar(); }, o);
   };
   desenhar();
 }

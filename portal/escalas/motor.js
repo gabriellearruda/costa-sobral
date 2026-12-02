@@ -49,8 +49,74 @@
       semana_parcial: tipo === 'semanal' ? on('semana_parcial', true) : false,
       considerar_anterior: on('considerar_anterior', true),
       trabalha: val('trabalha', 1), folga: val('folga', 1),
-      turnos: on('turnos', false)
+      turnos: on('turnos', false),
+      personalizadas: normRegras(r.personalizadas)
     };
+  }
+
+  /* ------------------------------------------------------------ modelos de regra
+     sequencia: no máximo/mínimo N dias seguidos de trabalho/folga
+     janela:    em [dias da semana], no máximo/mínimo N de trabalho/folga a cada K semanas (ou por mês)
+     par:       pessoa A e pessoa B não folgam (ou não trabalham) no mesmo dia
+     obrigatoria = alerta vermelho e o gerador não aceita quebrar; senão é preferência (amarelo). */
+  function normRegras(lista) {
+    return (Array.isArray(lista) ? lista : []).filter(x => x && x.on !== false && ['sequencia', 'janela', 'par'].includes(x.tipo)).map(x => ({
+      id: x.id || '', tipo: x.tipo, estado: x.estado === 'F' ? 'F' : 'T', limite: x.limite === 'min' ? 'min' : 'max',
+      n: Math.max(0, Number(x.n) || 0), dias: (x.dias || []).map(Number).filter(d => d >= 1 && d <= 7),
+      janela: { tipo: x.janela && x.janela.tipo === 'mes' ? 'mes' : 'semanas', n: Math.max(1, Number(x.janela && x.janela.n) || 1) },
+      a: x.a || null, b: x.b || null, pessoas: Array.isArray(x.pessoas) ? x.pessoas : [], obrigatoria: x.obrigatoria !== false, texto: x.texto || ''
+    }));
+  }
+  const DIAS_TXT = l => { const n = l.slice().sort(); if (n.join() === '1,2,3,4,5') return 'de segunda a sexta'; if (n.join() === '6,7') return 'no fim de semana';
+    const nomes = n.map(i => ['', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'][i]); return (n.every(i => i >= 6) ? 'aos ' : 'às ') + (nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]); };
+  function descreverRegra(rg, nomeDe) {
+    nomeDe = nomeDe || (k => k);
+    const est = rg.estado === 'F' ? 'folga' : 'trabalho', lim = rg.limite === 'min' ? 'no mínimo' : 'no máximo';
+    let t;
+    if (rg.tipo === 'sequencia') {
+      if (rg.estado === 'F' && rg.limite === 'max' && rg.n <= 1) t = 'sem folgas consecutivas';
+      else if (rg.estado === 'F' && rg.limite === 'min' && rg.n === 2) t = 'folgas sempre em dupla (no mínimo 2 dias seguidos)';
+      else t = `${lim} ${rg.n} ${rg.n === 1 ? 'dia seguido' : 'dias seguidos'} de ${est}`;
+    } else if (rg.tipo === 'janela') {
+      const per = rg.janela.tipo === 'mes' ? 'por mês' : (rg.janela.n === 1 ? 'por semana' : `a cada ${rg.janela.n} semanas`);
+      const qt = rg.n === 1 ? (rg.estado === 'F' ? '1 folga' : '1 dia de trabalho') : `${rg.n} ${rg.estado === 'F' ? 'folgas' : 'dias de trabalho'}`;
+      t = `${DIAS_TXT(rg.dias)}, ${lim} ${qt} ${per}`;
+      t = t[0].toUpperCase() + t.slice(1);
+    } else {
+      t = `${nomeDe(rg.a)} e ${nomeDe(rg.b)} não ${rg.estado === 'F' ? 'folgam' : 'trabalham'} no mesmo dia`;
+    }
+    if (rg.tipo !== 'par' && rg.pessoas && rg.pessoas.length) t += ` (vale para ${rg.pessoas.map(nomeDe).join(', ')})`;
+    return t[0].toUpperCase() + t.slice(1);
+  }
+  // e(i): 1 trabalha · 0 folga · -1 ausência/fora do período. antes = dias seguidos de trabalho antes do início
+  function violacoes(P, rg, e, antes) {
+    const D = P.dias.length, out = [], s = rg.estado === 'F' ? 0 : 1;
+    if (rg.tipo === 'sequencia') {
+      let i = 0;
+      while (i < D) {
+        if (e(i) !== s) { i++; continue; }
+        let j = i; while (j + 1 < D && e(j + 1) === s) j++;
+        let L = j - i + 1; if (s === 1 && i === 0) L += antes || 0;
+        if (rg.limite === 'max' && L > rg.n) out.push({ i0: i, i1: j, q: L - rg.n });
+        if (rg.limite === 'min' && L < rg.n && i > 0 && j < D - 1 && e(i - 1) === 1 - s && e(j + 1) === 1 - s) out.push({ i0: i, i1: j, q: rg.n - L });
+        i = j + 1;
+      }
+    } else if (rg.tipo === 'janela') {
+      const conta = (a, b) => { let c = 0, x = 0; for (let i = a; i <= b; i++) if (rg.dias.includes(P.dowI[i])) { const v = e(i); if (v === s) c++; else if (v === -1) { x++; if (s === 0) c++; } } return { c, x }; };
+      const avalia = (a, b, completa) => {
+        const r = conta(a, b);
+        if (rg.limite === 'max' && r.c > rg.n) out.push({ i0: a, i1: b, q: r.c - rg.n });
+        if (rg.limite === 'min' && completa && !(s === 1 && r.x) && r.c < rg.n) out.push({ i0: a, i1: b, q: rg.n - r.c });
+      };
+      if (rg.janela.tipo === 'mes') P.meses.forEach(m => avalia(m.a, m.b, m.completo));
+      else { const k = rg.janela.n, W = P.semanas.length; for (let w = 0; w + k <= W; w++) { let cheia = true; for (let x = w; x < w + k; x++) if (!P.semanas[x].cheia) cheia = false; avalia(P.idx[P.semanas[w].ini], P.idx[P.semanas[w + k - 1].fim], cheia); } }
+    }
+    return out;
+  }
+  const PESO_PREF = 60;
+  function regrasDe(P, p) { return P.J.personalizadas.filter(rg => rg.tipo !== 'par' && (!rg.pessoas.length || rg.pessoas.includes(p.id))); }
+  function custoRegras(P, p, e, antes) {
+    let c = 0; regrasDe(P, p).forEach(rg => violacoes(P, rg, e, antes).forEach(v => c += v.q * (rg.obrigatoria ? PESO.duro : PESO_PREF))); return c;
   }
 
   /* ------------------------------------------------------------ contexto */
@@ -100,7 +166,10 @@
       cur.dias.push(d);
     });
     semanas.forEach((s, i) => { s.n = i + 1; s.ini = s.dias[0]; s.fim = s.dias[s.dias.length - 1]; s.cheia = s.dias.length === 7; });
-    return { J, dias, idx, pessoas, chaves, meta, especiais, free, fixas, ativo, disp, semanas, ctx };
+    const dowI = dias.map(dow);
+    const meses = []; dias.forEach((d, i) => { const k = d.slice(0, 7); let m = meses[meses.length - 1]; if (!m || m.k !== k) { m = { k, a: i, b: i }; meses.push(m); } m.b = i; });
+    meses.forEach(m => { const ult = iso(new Date(Date.UTC(Number(m.k.slice(0, 4)), Number(m.k.slice(5, 7)), 0))); m.completo = dias[m.a].slice(8) === '01' && dias[m.b] === ult; });
+    return { J, dias, idx, pessoas, chaves, meta, especiais, free, fixas, ativo, disp, semanas, ctx, dowI, meses };
   }
 
   // faixa de dias de trabalho exigida da pessoa na semana
@@ -185,6 +254,24 @@
         });
       }
     });
+    // regras personalizadas
+    const nomeDe = k => (P.pessoas.find(x => x.id === k) || {}).nome || '?';
+    P.J.personalizadas.forEach(rg => {
+      const desc = rg.texto || descreverRegra(rg, nomeDe), nivel = rg.obrigatoria ? 'erro' : 'aviso';
+      if (rg.tipo === 'par') {
+        const ga = grade[rg.a] || {}, gb = grade[rg.b] || {};
+        P.dias.forEach(d => { if (ga[d] === rg.estado && gb[d] === rg.estado) al.push({ nivel, pid: rg.a, data: d, tipo: 'regra', msg: `${NOME_DIA[dow(d)]} ${fd(d)}: regra “${desc}” não cumprida.` }); });
+        return;
+      }
+      P.pessoas.forEach(p => {
+        if (rg.pessoas.length && !rg.pessoas.includes(p.id)) return;
+        const g = grade[p.id] || {};
+        const e = i => { const v = g[P.dias[i]]; return v === 'T' ? 1 : v === 'F' ? 0 : -1; };
+        const antes = (J.considerar_anterior && (!p.de || p.de <= P.dias[0])) ? (p.antes || 0) : 0;
+        violacoes(P, rg, e, antes).forEach(v => al.push({ nivel, pid: p.id, de: P.dias[v.i0], data: P.dias[v.i1], tipo: 'regra',
+          msg: `${p.nome}: ${fd(P.dias[v.i0])}${v.i1 !== v.i0 ? ' a ' + fd(P.dias[v.i1]) : ''} não segue a regra “${desc}”.` }));
+      });
+    });
     // cobertura
     const cob = cobertura(P, grade);
     P.dias.forEach(d => P.chaves.forEach(k => {
@@ -262,13 +349,19 @@
         if (fs.length > 1 && fs[fs.length - 1] - fs[0] !== fs.length - 1) c += PESO.duro / 2;
       });
     }
+    { const e = i => { const v = g[P.dias[i]]; return v === 'T' ? 1 : v === 'F' ? 0 : -1; };
+      c += custoRegras(P, p, e, (J.considerar_anterior && (!p.de || p.de <= P.dias[0])) ? (p.antes || 0) : 0); }
     return c;
   }
   // falta pesa mais onde a meta é pequena (ficar com 1 de 2 é pior que ficar com 2 de 3)
   function custoDia(m, c) { return c < m ? PESO.falta * (m - c) * (m - c) * (1 + 1 / m) : PESO.sobra * (c - m); }
 
+  function custoPares(P, grade) {
+    let c = 0; P.J.personalizadas.filter(rg => rg.tipo === 'par').forEach(rg => { const ga = grade[rg.a] || {}, gb = grade[rg.b] || {}; P.dias.forEach(d => { if (ga[d] === rg.estado && gb[d] === rg.estado) c += rg.obrigatoria ? PESO.duro : PESO_PREF; }); });
+    return c;
+  }
   function custoTotal(P, grade, cob) {
-    let c = 0;
+    let c = custoPares(P, grade);
     P.pessoas.forEach(p => c += custoPessoa(P, p, grade[p.id]));
     P.dias.forEach(d => P.chaves.forEach(k => c += custoDia(P.meta[d][k], cob[d][k])));
     return c;
@@ -328,8 +421,13 @@
         }
       }
       if (J.dom_alternado) { let ant = inf.domAntes; for (const i of domIdx) { const t = v[i] === 1; if (t && ant) c++; ant = t; } }
-      return c * PESO.duro;
+      return c * PESO.duro + custoRegras(P, inf.p, i => v[i], inf.antes);
     };
+    // pares (pessoa A × pessoa B)
+    const pid = {}; info.forEach((inf, i) => pid[inf.p.id] = i);
+    const pares = P.J.personalizadas.filter(rg => rg.tipo === 'par' && pid[rg.a] != null && pid[rg.b] != null).map(rg => ({ a: pid[rg.a], b: pid[rg.b], s: rg.estado === 'F' ? 0 : 1, w: rg.obrigatoria ? PESO.duro : PESO_PREF }));
+    const conflito = (vv, i, pi) => { let c = 0; for (const pr of pares) { if (pr.a !== pi && pr.b !== pi) continue; if (vv[pr.a][i] === pr.s && vv[pr.b][i] === pr.s) c += pr.w; } return c; };
+    const totalPares = vv => { let c = 0; for (const pr of pares) for (let i = 0; i < D; i++) if (vv[pr.a][i] === pr.s && vv[pr.b][i] === pr.s) c += pr.w; return c; };
     const cDia = (i, j, c) => custoDia(meta[i * NK + j], c);
     let melhor = null, melhorC = Infinity;
     const nIter = Math.min(300000, Math.max(40000, 3000 * NP * sem.length));
@@ -354,7 +452,7 @@
       let S = tot.reduce((a, b) => a + b, 0), Q = tot.reduce((a, b) => a + b * b, 0);
       const bal = () => PESO.equilibrio * (Q - S * S / NP);
       let cd = 0; for (let i = 0; i < D; i++) for (let j = 0; j < NK; j++) cd += cDia(i, j, cob[i * NK + j]);
-      let atual = hard.reduce((a, b) => a + b, 0) + cd + bal();
+      let atual = hard.reduce((a, b) => a + b, 0) + cd + bal() + totalPares(v);
       let melhorLocal = atual, gl = v.map(x => x.slice());
       const T0 = 60, T1 = 0.05;
       for (let it = 0; it < nIter; it++) {
@@ -375,9 +473,11 @@
         const k = inf.k; let delta = 0;
         const flip = i => { if (!inf.conta) return; const c0 = cob[i * NK + k]; const c1 = x[i] === 1 ? c0 - 1 : c0 + 1; delta += cDia(i, k, c1) - cDia(i, k, c0); };
         flip(a); if (b >= 0) flip(b);
+        let pAntes = 0; if (pares.length) { pAntes = conflito(v, a, pi) + (b >= 0 ? conflito(v, b, pi) : 0); }
         const dTot = b >= 0 ? 0 : (x[a] === 1 ? -1 : 1);
         x[a] = 1 - x[a]; if (b >= 0) x[b] = 1 - x[b];
         const h2 = duro(inf, x); delta += h2 - hard[pi];
+        if (pares.length) delta += conflito(v, a, pi) + (b >= 0 ? conflito(v, b, pi) : 0) - pAntes;
         let S2 = S, Q2 = Q;
         if (dTot) { const t0 = tot[pi], t1 = t0 + dTot; S2 = S + dTot; Q2 = Q - t0 * t0 + t1 * t1; delta += PESO.equilibrio * ((Q2 - S2 * S2 / NP) - (Q - S * S / NP)); }
         if (delta <= 0 || R() < Math.exp(-delta / temp)) {
@@ -421,6 +521,8 @@
         let c = 0;
         P.dias.forEach(d => { let n = (P.free[d] && P.free[d][ch]) || 0; grupo.forEach(p => { if (gg[p.id][d] === 'T') n++; }); c += custoDia(P.meta[d][ch], n); });
         const ts = grupo.map(p => P.dias.filter(d => gg[p.id][d] === 'T').length - (p.extra ? 0.5 : 0)); const mt = ts.reduce((a, b) => a + b, 0) / (ts.length || 1); ts.forEach(t => c += PESO.equilibrio * (t - mt) ** 2);
+        grupo.forEach(p => { const g = gg[p.id]; c += custoRegras(P, p, i => { const v = g[P.dias[i]]; return v === 'T' ? 1 : v === 'F' ? 0 : -1; }, 0); });
+        c += custoPares(P, gg);
         return { c, gg };
       };
       const total = op.reduce((a, o) => a * o.length, 1);
@@ -471,6 +573,6 @@
     return { pessoas, cobertura: cob, meta: P.meta, semanas: P.semanas, dias: P.dias, chaves: P.chaves };
   }
 
-  return { gerar, validar, diagnostico, resumo, cobertura: (ctx, g) => cobertura(preparar(ctx), g), preparar, normJornada, faixa,
+  return { gerar, validar, diagnostico, resumo, descreverRegra, normRegras, cobertura: (ctx, g) => cobertura(preparar(ctx), g), preparar, normJornada, faixa,
     util: { pD, iso, somar, dow, fd, intervalo, NOME_DIA, NOME_DIA_LONGO, AUSENCIAS, ROTULO } };
 });
