@@ -433,18 +433,34 @@
     const conflito = (vv, i, pi) => { let c = 0; for (const pr of pares) { if (pr.a !== pi && pr.b !== pi) continue; if (vv[pr.a][i] === pr.s && vv[pr.b][i] === pr.s) c += pr.w; } return c; };
     const totalPares = vv => { let c = 0; for (const pr of pares) for (let i = 0; i < D; i++) if (vv[pr.a][i] === pr.s && vv[pr.b][i] === pr.s) c += pr.w; return c; };
     const cDia = (i, j, c) => custoDia(meta[i * NK + j], c);
+    const livreEm = (inf, i) => inf.disp[i] && !inf.fixo[i];
     let melhor = null, melhorC = Infinity;
     const nIter = Math.min(300000, Math.max(40000, 3000 * NP * sem.length));
     for (let t = 0; t < tentativas; t++) {
       const R = rng(Math.floor(R0() * 1e9) + t);
-      const v = info.map(inf => {
+      // ponto de partida dos domingos: com revezamento, cada pessoa entra num "time" (domingos pares ou ímpares),
+      // dividindo os times de modo a cobrir a meta do domingo. Sem isso a busca tende a quebrar o revezamento no meio.
+      const par = new Int8Array(NP).fill(-1);
+      if (J.dom_alternado && domIdx.length > 1) {
+        for (let k = 0; k < NK; k++) {
+          const grupo = info.map((inf, pi) => pi).filter(pi => info[pi].k === k && domIdx.some(i => livreEm(info[pi], i))).sort(() => R() - 0.5);
+          const nT = [0, 0];
+          grupo.filter(pi => info[pi].domAntes).forEach(pi => { par[pi] = 1; nT[1]++; });
+          grupo.filter(pi => !info[pi].domAntes).forEach(pi => { const e = nT[0] <= nT[1] ? 0 : 1; par[pi] = e; nT[e]++; });
+        }
+      }
+      const v = info.map((inf, pi) => {
         const x = new Int8Array(D);
         for (let i = 0; i < D; i++) x[i] = !inf.disp[i] ? -1 : (inf.fixo[i] === 1 ? 1 : 0);
         sem.forEach((s, w) => {
           const f = inf.faixas[w]; if (!f) return;
           let ja = 0; for (let i = s.a; i <= s.b; i++) if (inf.fixo[i] === 1) ja++;
           let alvo = Math.max(0, f[0] + Math.floor(R() * (f[1] - f[0] + 1)) - ja);
-          const l = inf.livres[w].slice().sort(() => R() - 0.5);
+          let l = inf.livres[w].slice().sort(() => R() - 0.5);
+          if (par[pi] >= 0) {
+            const q = domIdx.indexOf(s.b); const dom = q >= 0 && l.includes(s.b) ? s.b : -1;
+            if (dom >= 0) { const trab = q % 2 === par[pi] && alvo > 0; x[dom] = trab ? 1 : 0; if (trab) alvo--; l = l.filter(i => i !== dom); }
+          }
           l.forEach((i, n) => x[i] = n < alvo ? 1 : 0);
         });
         return x;
@@ -458,7 +474,7 @@
       let cd = 0; for (let i = 0; i < D; i++) for (let j = 0; j < NK; j++) cd += cDia(i, j, cob[i * NK + j]);
       let atual = hard.reduce((a, b) => a + b, 0) + cd + bal() + totalPares(v);
       let melhorLocal = atual, gl = v.map(x => x.slice());
-      const T0 = 60, T1 = 0.05;
+      const T0 = 15, T1 = 0.05;   // começa morno: o ponto de partida já traz o revezamento de domingos
       for (let it = 0; it < nIter; it++) {
         const temp = T0 * Math.pow(T1 / T0, it / nIter);
         const pi = Math.floor(R() * NP); const inf = info[pi]; const x = v[pi];
@@ -555,12 +571,21 @@
     opts = opts || {};
     const P = preparar(ctx);
     const diag = diagnostico(ctx, P);
-    const grade = P.J.tipo === 'ciclo' ? gerarCiclo(P, opts) : gerarSemanal(P, opts);
-    const alertas = validar(ctx, grade, P);
-    const cob = cobertura(P, grade);
-    const desfalques = [];
-    P.dias.forEach(d => P.chaves.forEach(k => { if (cob[d][k] < P.meta[d][k]) desfalques.push({ data: d, turno: k, no_posto: cob[d][k], meta: P.meta[d][k] }); }));
-    const duros = alertas.filter(a => a.nivel === 'erro').length;
+    const avaliar = grade => {
+      const alertas = validar(ctx, grade, P), cob = cobertura(P, grade), desfalques = [];
+      P.dias.forEach(d => P.chaves.forEach(k => { if (cob[d][k] < P.meta[d][k]) desfalques.push({ data: d, turno: k, no_posto: cob[d][k], meta: P.meta[d][k] }); }));
+      return { grade, alertas, cob, desfalques, duros: alertas.filter(a => a.nivel === 'erro').length };
+    };
+    let r = avaliar(P.J.tipo === 'ciclo' ? gerarCiclo(P, opts) : gerarSemanal(P, opts));
+    // se ficou dia descoberto ou regra quebrada e há gente suficiente, tenta de novo com outros pontos de partida e fica com a melhor
+    if (P.J.tipo !== 'ciclo' && (r.duros || r.desfalques.length) && diag.disponiveis >= diag.exigidos) {
+      const t0 = Date.now(), maxRod = opts.rodadas != null ? opts.rodadas : 4;
+      for (let n = 1; n <= maxRod && (r.duros || r.desfalques.length) && Date.now() - t0 < 6000; n++) {
+        const r2 = avaliar(gerarSemanal(P, Object.assign({}, opts, { semente: (opts.semente || 7) * 31 + n * 977 })));
+        if (r2.duros < r.duros || (r2.duros === r.duros && r2.desfalques.length < r.desfalques.length)) r = r2;
+      }
+    }
+    const { grade, alertas, cob, desfalques, duros } = r;
     if (duros) diag.msgs.push({ nivel: 'erro', msg: 'Não foi possível cumprir todas as regras obrigatórias com as travas, ausências e pessoas informadas. As células em vermelho mostram onde está o conflito.' });
     return { grade, diag, alertas, desfalques, cobertura: cob, custo: custoTotal(P, grade, cob) };
   }
