@@ -186,7 +186,7 @@ function ctxDe(ed) {
   });
   return { inicio: ed.escala.data_inicio, fim: ed.escala.data_fim,
     jornada: { tipo: j.tipo, nome: j.nome, regras: ed.escala.regras },
-    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D', fixos: p.dias_fixos || {}, conta: p.conta_cobertura !== false, semana_antes: p.semana_antes == null ? null : Number(p.semana_antes) })),
+    pessoas: ed.pessoas.map(p => ({ id: p.chave, nome: p.nome, de: p.ativo_de || null, ate: p.ativo_ate || null, antes: Number(p.dias_antes) || 0, dom_antes: !!p.dom_antes, extra: !!p.dia_extra, turno: p.turno || 'D', fixos: p.dias_fixos || {}, conta: p.conta_cobertura !== false, semana_antes: p.semana_antes == null ? null : Number(p.semana_antes), cobre: (p.dias_fixos || {})._cobre || null, alterna: (p.dias_fixos || {})._alt || null })),
     metas: ed.escala.metas, especiais: ed.especiais, fixas, free: ed.free.map(f => ({ data: f.data, turno: f.turno || 'D' })) };
 }
 // mantém as células coerentes com o período e a entrada/saída de cada pessoa
@@ -201,7 +201,26 @@ function normalizar(ed) {
   ed.free = ed.free.filter(f => f.data >= ed.escala.data_inicio && f.data <= ed.escala.data_fim);
   ed.especiais = ed.especiais.filter(x => !x.data || (x.data >= ed.escala.data_inicio && x.data <= ed.escala.data_fim));
 }
-const sujar = () => { S.ed.sujo = true; const b = $('bt-salvar'); if (b) b.classList.add('btn-gold'); };
+const MAX_DIAS = 121;   // período máximo da escala, em dias
+// início da escala: de 1º de janeiro do ano passado até 31 de dezembro do ano que vem
+const limData = () => { const y = new Date().getFullYear(); return { min: (y - 1) + '-01-01', max: (y + 1) + '-12-31' }; };
+const sujar = () => { S.ed.sujo = true; sincronizarCoberturas(); const b = $('bt-salvar'); if (b) b.classList.add('btn-gold'); };
+// cobertura (folguista): trabalha nos dias em que a pessoa coberta não trabalha (folga, férias, afastamento…)
+function sincronizarCoberturas() {
+  const ed = S.ed; if (!ed || !ed.pessoas) return;
+  ed.pessoas.forEach(p => {
+    const k = (p.dias_fixos || {})._cobre; if (!k) return;
+    const t = ed.pessoas.find(x => x.chave === k); if (!t || (t.dias_fixos || {})._cobre) return;
+    const g = ed.grade[p.chave] || {}, gt = ed.grade[t.chave] || {};
+    Object.keys(g).forEach(d => { if ((ed.trava[p.chave] || {})[d] || (ed.manual[p.chave] || {})[d] || U.AUSENCIAS.includes(g[d])) return; g[d] = gt[d] === 'T' ? 'F' : 'T'; });
+  });
+}
+// dia fixo da pessoa numa data, considerando o revezamento semanal com a parceira
+function fixoDiaApp(p, d) {
+  const f = p.dias_fixos || {}, a = f._alt; let x = f;
+  if (a && a.com) { const q = S.ed.pessoas.find(y => y.chave === a.com); if (q && (((U.semanaAbs(d) % 2) + 2) % 2) !== Number(a.par)) x = q.dias_fixos || {}; }
+  const v = x[U.dow(d)]; return v === 'T' || v === 'F' ? v : null;
+}
 
 async function abrirEscala(id) {
   if (id === 'nova') {
@@ -264,8 +283,8 @@ function abaConfig() {
         <div class="fld s2"><label>Posto / condomínio</label><select id="c-posto" ${dis}><option value="">Escolha…</option>${S.postos.map(p => `<option value="${esc(p.id)}" ${p.id === e.posto_id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></div>
         <div class="fld"><label>Função</label><input id="c-funcao" list="dl-funcoes" value="${esc(e.funcao)}" ${dis}><datalist id="dl-funcoes">${FUNCOES.map(f => `<option value="${f}">`).join('')}</datalist></div>
         <div class="fld"><label>Jornada</label><select id="c-jornada" ${dis}>${S.jornadas.filter(x => x.ativo || x.id === e.jornada_id).map(x => `<option value="${x.id}" ${x.id === e.jornada_id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
-        <div class="fld"><label>Data de início</label><input type="date" id="c-ini" value="${e.data_inicio}" ${dis}></div>
-        <div class="fld"><label>Data de fim</label><input type="date" id="c-fim" value="${e.data_fim}" ${dis}></div>
+        <div class="fld"><label>Data de início</label><input type="date" id="c-ini" value="${e.data_inicio}" min="${limData().min}" max="${limData().max}" ${dis}></div>
+        <div class="fld"><label>Data de fim</label><input type="date" id="c-fim" value="${e.data_fim}" min="${e.data_inicio}" max="${U.somar(e.data_inicio, MAX_DIAS - 1)}" ${dis}></div>
         <div class="fld"><label>Status</label><select id="c-status" ${dis}>${['rascunho', 'publicada', 'arquivada'].map(s => `<option value="${s}" ${s === e.status ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></div>
         <div class="fld"><label>Título (opcional)</label><input id="c-titulo" value="${esc(e.titulo)}" placeholder="Ex.: Escala de dezembro" ${dis}></div>
         <div class="fld full"><label>Observação na impressão (opcional)</label><input id="c-obs" value="${esc(e.obs)}" placeholder="Ex.: A escala segue o mesmo ciclo nos meses seguintes." ${dis}></div>
@@ -313,8 +332,17 @@ function abaConfig() {
   $('c-titulo').onchange = ev => set('titulo', ev.target.value);
   $('c-obs').onchange = ev => set('obs', ev.target.value);
   $('c-status').onchange = ev => set('status', ev.target.value);
-  $('c-ini').onchange = ev => { if (!ev.target.value) return; set('data_inicio', ev.target.value); if (e.data_fim < e.data_inicio) e.data_fim = e.data_inicio; normalizar(S.ed); telaEditor(); };
-  $('c-fim').onchange = ev => { if (!ev.target.value) return; if (ev.target.value < e.data_inicio) { toast('A data de fim é anterior ao início.', true); ev.target.value = e.data_fim; return; } if (U.intervalo(e.data_inicio, ev.target.value).length > 121) { toast('O período máximo é de 120 dias.', true); ev.target.value = e.data_fim; return; } set('data_fim', ev.target.value); normalizar(S.ed); telaEditor(); };
+  // datas: só aplica quando a data está completa e dentro do limite; ao sair do campo, volta ao valor anterior se ficou inválida
+  const dataOk = (v, min, max) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= min && v <= max;
+  const campoData = (id, aplicar, lim, msg) => {
+    const inp = $(id), conf = () => { const l = lim(); return dataOk(inp.value, l.min, l.max); };
+    inp.onchange = () => { if (conf()) { inp.classList.remove('inv'); aplicar(inp.value); } else inp.classList.add('inv'); };
+    inp.onblur = () => { if (!conf()) { const l = lim(); toast(msg(l), true); inp.classList.remove('inv'); inp.value = id === 'c-ini' ? e.data_inicio : e.data_fim; } };
+  };
+  campoData('c-ini', v => { set('data_inicio', v); if (e.data_fim < e.data_inicio) e.data_fim = e.data_inicio; if (U.intervalo(e.data_inicio, e.data_fim).length > MAX_DIAS) e.data_fim = U.somar(e.data_inicio, MAX_DIAS - 1); normalizar(S.ed); telaEditor(); },
+    limData, l => `Escolha um início entre ${fdy(l.min)} e ${fdy(l.max)}.`);
+  campoData('c-fim', v => { set('data_fim', v); normalizar(S.ed); telaEditor(); },
+    () => ({ min: e.data_inicio, max: U.somar(e.data_inicio, MAX_DIAS - 1) }), l => `A data de fim vai de ${fdy(l.min)} a ${fdy(l.max)} (até ${MAX_DIAS} dias de escala).`);
   $('c-jornada').onchange = async ev => {
     const nova = S.jmap[ev.target.value];
     e.jornada_id = nova.id; e.regras = regrasDaJornada(nova);
@@ -363,6 +391,7 @@ function adicionarPessoa(dados, desde) {
 }
 function removerPessoa(chave) {
   const ed = S.ed; ed.pessoas = ed.pessoas.filter(p => p.chave !== chave);
+  ed.pessoas.forEach(p => { const f = p.dias_fixos || {}; if (f._cobre === chave) delete f._cobre; if (f._alt && f._alt.com === chave) delete f._alt; });
   delete ed.grade[chave]; delete ed.trava[chave]; delete ed.manual[chave];
   ed.free.forEach(f => { if (f.cobre_chave === chave) f.cobre_chave = null; });
   const pr = (ed.escala.regras || {}).personalizadas; if (pr) ed.escala.regras.personalizadas = pr.filter(rg => rg.a !== chave && rg.b !== chave).map(rg => rg.pessoas ? Object.assign(rg, { pessoas: rg.pessoas.filter(x => x !== chave) }) : rg);
@@ -390,7 +419,10 @@ async function usarAnterior(completo) {
     if (!snap || !snap.escala) return toast(`Não há escala de ${e.funcao} deste posto terminando em ${fdy(U.somar(e.data_inicio, -1))}.`, true);
     const ant = deSnapshot(snap); const fim = ant.escala.data_fim;
     const domAnt = U.somar(e.data_inicio, -U.dow(e.data_inicio));   // domingo anterior ao início
-    if (!S.ed.pessoas.length) ant.pessoas.forEach(p => adicionarPessoa({ colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, turno: p.turno, dias_fixos: p.dias_fixos, conta_cobertura: p.conta_cobertura }));
+    if (!S.ed.pessoas.length) {
+      const mapa = {}; ant.pessoas.forEach(p => { mapa[p.chave] = adicionarPessoa({ colaborador_id: p.colaborador_id, nome: p.nome, provisorio: p.provisorio, turno: p.turno, dias_fixos: JSON.parse(JSON.stringify(p.dias_fixos || {})), conta_cobertura: p.conta_cobertura }).chave; });
+      S.ed.pessoas.forEach(p => { const f = p.dias_fixos || {}; if (f._cobre) { if (mapa[f._cobre]) f._cobre = mapa[f._cobre]; else delete f._cobre; } if (f._alt) { if (mapa[f._alt.com]) f._alt.com = mapa[f._alt.com]; else delete f._alt; } });
+    }
     const par = p => ant.pessoas.find(x => (p.colaborador_id && x.colaborador_id === p.colaborador_id) || x.nome === p.nome);
     let n = 0;
     if (completo) S.ed.pessoas.forEach(p => {
@@ -425,7 +457,9 @@ async function usarAnterior(completo) {
 function regraPessoaTxt(p, curto) {
   const f = p.dias_fixos || {}; const ks = Object.keys(f).filter(k => f[k] === 'T' || f[k] === 'F');
   const nc = p.conta_cobertura === false;
-  if (!ks.length) return nc ? 'não conta no posto' : '';
+  if (f._cobre) return curto ? 'cobertura de ' + nomePessoa(f._cobre) : 'cobertura (folguista): trabalha nos dias em que ' + nomePessoa(f._cobre) + ' não trabalha';
+  const alt = f._alt && f._alt.com ? (curto ? ' · reveza c/ ' + nomePessoa(f._alt.com) : '; reveza os dias semanalmente com ' + nomePessoa(f._alt.com)) : '';
+  if (!ks.length) return nc ? 'não conta no posto' : alt.replace(/^ · |^; /, '');
   const T = [1, 2, 3, 4, 5, 6, 7].filter(i => f[i] === 'T'), F = [1, 2, 3, 4, 5, 6, 7].filter(i => f[i] === 'F');
   const nomes = l => l.map(i => DIAS[i].toLowerCase()).join(', ');
   let t;
@@ -433,25 +467,57 @@ function regraPessoaTxt(p, curto) {
   else if (!T.length && F.join() === '7') t = curto ? 'sem domingo' : 'nunca trabalha aos domingos';
   else if (!T.length && F.join() === '6,7') t = curto ? 'sem fim de semana' : 'nunca trabalha no fim de semana';
   else t = curto ? [T.length ? 'trab. ' + nomes(T) : '', F.length ? 'folga ' + nomes(F) : ''].filter(Boolean).join(' · ') : [T.length ? 'sempre trabalha ' + nomes(T) : '', F.length ? 'sempre folga ' + nomes(F) : ''].filter(Boolean).join('; ');
-  return t + (nc && !curto ? '' : '');
+  return t + alt;
 }
 function regraPessoa(k) {
   const ed = S.ed, p = ed.pessoas.find(x => x.chave === k); if (!p) return;
   const f = Object.assign({}, p.dias_fixos || {}); let conta = p.conta_cobertura !== false;
-  const o = modal('Regra especial · ' + esc(p.nome), `<p class="small" style="line-height:1.5;margin-bottom:10px">Dias da semana que valem só para esta pessoa, dentro da escala das outras. Ex.: a líder trabalha de segunda a sexta e nunca no fim de semana. O gerador respeita e monta as demais em volta.</p>
+  const efetivos = ed.pessoas.filter(x => x.chave !== k && !(x.dias_fixos || {})._cobre);
+  const seg0 = U.somar(ed.escala.data_inicio, 1 - U.dow(ed.escala.data_inicio)), par0 = ((U.semanaAbs(seg0) % 2) + 2) % 2;
+  const altIni = f._alt ? (Number(f._alt.par) === par0 ? '0' : '1') : '0';
+  const o = modal('Regra especial · ' + esc(p.nome), `
+    <div class="fld" style="margin-bottom:10px"><label>Papel na escala</label><select id="rp-papel"><option value="">Efetivo</option>${efetivos.map(x => `<option value="${x.chave}" ${f._cobre === x.chave ? 'selected' : ''}>Cobertura (folguista) de ${esc(x.nome)}</option>`).join('')}</select>
+      <div class="tiny muted" style="margin-top:4px">A cobertura trabalha nos dias em que a pessoa coberta folga ou está ausente, para o posto ficar coberto todos os dias. Ela fica fora da jornada e da distribuição das efetivas.</div></div>
+    <div id="rp-efetivo">
+    <p class="small" style="line-height:1.5;margin-bottom:10px">Dias da semana que valem só para esta pessoa, dentro da escala das outras. Ex.: a líder trabalha de segunda a sexta e nunca no fim de semana. O gerador respeita e monta as demais em volta.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-sm" data-pre="segsex">Segunda a sexta (folga sáb e dom)</button><button class="btn btn-sm" data-pre="semdom">Nunca aos domingos</button><button class="btn btn-sm" data-pre="semfds">Nunca no fim de semana</button><button class="btn btn-sm" data-pre="limpar">Sem regra</button></div>
     <table class="tb"><tbody>${[1, 2, 3, 4, 5, 6, 7].map(i => `<tr><td style="width:120px"><b>${U.NOME_DIA_LONGO[i][0].toUpperCase() + U.NOME_DIA_LONGO[i].slice(1)}</b></td><td><select data-dfx="${i}"><option value="">Livre (o gerador decide)</option><option value="T">Sempre trabalha</option><option value="F">Sempre folga</option></select></td></tr>`).join('')}</tbody></table>
-    <label class="chk" style="margin-top:12px"><input type="checkbox" id="rp-conta"> Conta na linha “No posto” (cobertura)</label>
+    <div class="fld" style="margin-top:12px"><label>Revezar semanalmente com</label><select id="rp-alt"><option value="">Ninguém</option>${efetivos.map(x => `<option value="${x.chave}" ${f._alt && f._alt.com === x.chave ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+    <div class="fld" id="rp-alt-ini-w" style="margin-top:6px"><label>Na semana de ${fd(seg0)} (primeira da escala)</label><select id="rp-alt-ini"><option value="0">${esc(p.nome)} usa os próprios dias</option><option value="1">${esc(p.nome)} usa os dias da outra pessoa</option></select>
+      <div class="tiny muted" style="margin-top:4px">As duas trocam os dias fixos a cada semana. Ex.: Func1 de segunda a sexta e Func2 de terça a sábado; na semana seguinte, invertem. Defina os dias fixos das duas. O revezamento continua nas escalas dos meses seguintes.</div></div>
+    </div>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="rp-conta"> Conta na linha “No posto”</label>
     <div class="tiny muted" style="margin-top:4px">Desmarque quando a pessoa não entra na meta do posto — por exemplo, uma líder que supervisiona as auxiliares.</div>`,
     [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Aplicar', cls: 'btn-gold', fn: o => {
-      const novo = {}; o.querySelectorAll('[data-dfx]').forEach(sel => { if (sel.value) novo[sel.dataset.dfx] = sel.value; });
+      const papel = o.querySelector('#rp-papel').value, altCom = papel ? '' : o.querySelector('#rp-alt').value;
+      const novo = {}; if (!papel) o.querySelectorAll('[data-dfx]').forEach(sel => { if (sel.value) novo[sel.dataset.dfx] = sel.value; });
+      // desfaz o revezamento antigo (dos dois lados) e quem cobria esta pessoa, se ela virou cobertura
+      const antigo = (p.dias_fixos || {})._alt;
+      if (antigo && antigo.com) { const q = ed.pessoas.find(x => x.chave === antigo.com); if (q && q.dias_fixos && q.dias_fixos._alt && q.dias_fixos._alt.com === p.chave) delete q.dias_fixos._alt; }
+      if (papel) { novo._cobre = papel; ed.pessoas.forEach(x => { if (x.dias_fixos && x.dias_fixos._cobre === p.chave) delete x.dias_fixos._cobre; }); }
+      if (altCom) {
+        const par = o.querySelector('#rp-alt-ini').value === '0' ? par0 : 1 - par0;
+        novo._alt = { com: altCom, par };
+        const q = ed.pessoas.find(x => x.chave === altCom);
+        const velho = q.dias_fixos && q.dias_fixos._alt; if (velho && velho.com && velho.com !== p.chave) { const r = ed.pessoas.find(x => x.chave === velho.com); if (r && r.dias_fixos) delete r.dias_fixos._alt; }
+        q.dias_fixos = Object.assign({}, q.dias_fixos || {}, { _alt: { com: p.chave, par } });
+      }
       p.dias_fixos = novo; p.conta_cobertura = o.querySelector('#rp-conta').checked;
-      // aplica já na grade (células não travadas e sem ausência)
-      const g = ed.grade[p.chave] || {};
-      Object.keys(g).forEach(d => { const r = novo[U.dow(d)]; if (r && !ed.trava[p.chave][d] && !U.AUSENCIAS.includes(g[d])) g[d] = r; });
+      // cobertura fica logo abaixo de quem ela cobre
+      if (papel) { const a = ed.pessoas, i = a.indexOf(p); a.splice(i, 1); a.splice(a.findIndex(x => x.chave === papel) + 1, 0, p); }
+      // aplica já na grade (células não travadas e sem ausência), nas duas pessoas do revezamento
+      [p].concat(altCom ? [ed.pessoas.find(x => x.chave === altCom)] : []).forEach(x => {
+        const g = ed.grade[x.chave] || {};
+        Object.keys(g).forEach(d => { const r = fixoDiaApp(x, d); if (r && !ed.trava[x.chave][d] && !U.AUSENCIAS.includes(g[d])) g[d] = r; });
+      });
+      if (papel) Object.keys(ed.manual[p.chave] || {}).forEach(d => delete ed.manual[p.chave][d]);
       o.remove(); sujar(); telaEditor(); toast(regraPessoaTxt(p) ? `Regra aplicada: ${regraPessoaTxt(p)}. Gere a escala de novo para redistribuir as demais.` : 'Regra especial removida.');
     } }]);
-  const desenhar = () => { o.querySelectorAll('[data-dfx]').forEach(sel => sel.value = f[sel.dataset.dfx] || ''); o.querySelector('#rp-conta').checked = conta; };
+  const desenhar = () => { o.querySelectorAll('[data-dfx]').forEach(sel => sel.value = f[sel.dataset.dfx] || ''); o.querySelector('#rp-conta').checked = conta;
+    const cob = !!o.querySelector('#rp-papel').value; o.querySelector('#rp-efetivo').style.display = cob ? 'none' : '';
+    o.querySelector('#rp-alt-ini-w').style.display = o.querySelector('#rp-alt').value ? '' : 'none'; };
+  o.querySelector('#rp-alt-ini').value = altIni;
+  o.querySelector('#rp-papel').onchange = desenhar; o.querySelector('#rp-alt').onchange = desenhar;
   o.querySelectorAll('[data-dfx]').forEach(sel => sel.onchange = () => { if (sel.value) f[sel.dataset.dfx] = sel.value; else delete f[sel.dataset.dfx]; });
   o.querySelector('#rp-conta').onchange = ev => conta = ev.target.checked;
   o.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => {

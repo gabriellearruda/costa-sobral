@@ -25,6 +25,7 @@
   const iso = d => d.toISOString().slice(0, 10);
   const somar = (s, n) => { const d = pD(s); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
   const dow = s => { const g = pD(s).getUTCDay(); return g === 0 ? 7 : g; };          // 1 = seg … 7 = dom
+  const semanaAbs = s => Math.floor(Math.round((pD(s) - pD('2024-01-01')) / 864e5) / 7);   // conta semanas desde a segunda 01/01/2024
   const NOME_DIA = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const NOME_DIA_LONGO = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
   const fd = s => s.slice(8, 10) + '/' + s.slice(5, 7);
@@ -131,8 +132,17 @@
     const pessoas = (ctx.pessoas || []).map(p => {
       const fixos = {}; Object.entries(p.fixos || {}).forEach(([k, v]) => { if (v === 'T' || v === 'F') fixos[Number(k)] = v; });
       return Object.assign({ antes: 0, dom_antes: false, extra: false }, p, { fixos, conta: p.conta !== false, todaFixa: Object.keys(fixos).length === 7,
-        chave: J.turnos ? (p.turno || 'D') : 'U' });
+        chave: J.turnos ? (p.turno || 'D') : 'U', cob: p.cobre || null });
     });
+    // cobertura (folguista): só vale se a pessoa coberta existe nesta escala
+    pessoas.forEach(p => { if (p.cob && !pessoas.some(x => x.id === p.cob && !x.cob)) p.cob = null; if (p.cob) { p.fixos = {}; p.todaFixa = false; } });
+    // revezamento semanal: em semanas alternadas a pessoa usa os dias fixos da parceira
+    pessoas.forEach(p => {
+      const a = p.alterna; p.par = null;
+      if (a && a.com && !p.cob) { const q = pessoas.find(x => x.id === a.com && !x.cob); if (q && q !== p) { p.par = q; p.parPar = Number(a.par) === 1 ? 1 : 0; } }
+    });
+    pessoas.forEach(p => { if (p.par) p.todaFixa = Object.keys(p.fixos).length === 7 && Object.keys(p.par.fixos).length === 7; });
+    const fixoDia = (p, d) => (p.par && ((semanaAbs(d) % 2 + 2) % 2) !== p.parPar ? p.par.fixos : p.fixos)[dow(d)];
     const chaves = J.turnos ? ['D', 'N'] : ['U'];
     const metasBase = ctx.metas || {};
     const especiais = {}; (ctx.especiais || []).forEach(e => { if (e && e.data) especiais[e.data] = e; });
@@ -141,7 +151,7 @@
     const fixas = {};
     pessoas.forEach(p => {
       const fx = fixas[p.id] = Object.assign({}, (ctx.fixas || {})[p.id] || {});
-      if (Object.keys(p.fixos).length) dias.forEach(d => { if (ativo(p, d) && !fx[d] && p.fixos[dow(d)]) fx[d] = p.fixos[dow(d)]; });
+      if (Object.keys(p.fixos).length || p.par) dias.forEach(d => { const r = fixoDia(p, d); if (ativo(p, d) && !fx[d] && r) fx[d] = r; });
     });
     const disp = (p, d) => ativo(p, d) && !(fixas[p.id] && AUSENCIAS.includes(fixas[p.id][d]));
     // meta do dia por turno
@@ -169,7 +179,7 @@
     const dowI = dias.map(dow);
     const meses = []; dias.forEach((d, i) => { const k = d.slice(0, 7); let m = meses[meses.length - 1]; if (!m || m.k !== k) { m = { k, a: i, b: i }; meses.push(m); } m.b = i; });
     meses.forEach(m => { const ult = iso(new Date(Date.UTC(Number(m.k.slice(0, 4)), Number(m.k.slice(5, 7)), 0))); m.completo = dias[m.a].slice(8) === '01' && dias[m.b] === ult; });
-    return { J, dias, idx, pessoas, chaves, meta, especiais, free, fixas, ativo, disp, semanas, ctx, dowI, meses };
+    return { J, dias, idx, pessoas, chaves, meta, especiais, free, fixas, ativo, disp, semanas, ctx, dowI, meses, fixoDia };
   }
 
   // faixa de dias de trabalho exigida da pessoa na semana
@@ -207,6 +217,12 @@
     const P = Pp || preparar(ctx); const J = P.J; const al = [];
     P.pessoas.forEach(p => {
       const g = grade[p.id] || {};
+      if (p.cob) {   // cobertura: trabalha nas folgas de quem ela cobre; só avisa se ficar dias demais seguidos
+        const t = P.pessoas.find(x => x.id === p.cob), lim2 = J.max_seguidos || 6;
+        corridas(P, p, g).forEach(c => { if (c.n > lim2) al.push({ nivel: 'aviso', pid: p.id, data: c.fim, de: c.ini, tipo: 'seguidos',
+          msg: `${p.nome} (cobertura de ${t ? t.nome : '—'}): ${c.n} dias seguidos de trabalho (${fd(c.ini)} a ${fd(c.fim)}).` }); });
+        return;
+      }
       // máximo de dias seguidos / alternância do ciclo
       const lim = J.tipo === 'ciclo' ? J.trabalha : J.max_seguidos;
       if (lim) corridas(P, p, g).forEach(c => {
@@ -223,8 +239,8 @@
         });
       }
       // célula contrária à regra especial da pessoa (ajuste manual)
-      if (Object.keys(p.fixos).length) P.dias.forEach(d => {
-        const r = p.fixos[dow(d)], e = g[d];
+      if (Object.keys(p.fixos).length || p.par) P.dias.forEach(d => {
+        const r = P.fixoDia(p, d), e = g[d];
         if (r && e && (e === 'T' || e === 'F') && e !== r)
           al.push({ nivel: 'aviso', pid: p.id, data: d, tipo: 'regra_pessoa', msg: `${p.nome}: ${NOME_DIA[dow(d)]} ${fd(d)} está como ${r === 'T' ? 'folga' : 'trabalho'}, mas a regra especial é ${r === 'T' ? 'trabalhar' : 'folgar'} ${dow(d) >= 6 ? 'aos' : 'às'} ${NOME_DIA_LONGO[dow(d)]}s.` });
       });
@@ -299,14 +315,17 @@
     let disponiveis = 0, exigidos = 0;
     P.dias.forEach(d => P.chaves.forEach(k => { exigidos += Math.max(0, P.meta[d][k] - ((P.free[d] && P.free[d][k]) || 0)); }));
     if (J.tipo === 'semanal') {
-      P.pessoas.forEach(p => { if (!p.conta) return; P.semanas.forEach(s => { const f = faixa(P, p, s); disponiveis += f ? f[1] : s.dias.filter(d => P.disp(p, d) && (P.fixas[p.id] || {})[d] !== 'F').length; }); });
+      P.pessoas.forEach(p => { if (!p.conta) return; P.semanas.forEach(s => {
+        if (p.cob) { const t = P.pessoas.find(x => x.id === p.cob), ft = t && faixa(P, t, s); disponiveis += Math.max(0, s.dias.filter(d => P.disp(p, d)).length - (ft ? ft[0] : 0)); return; }
+        const f = faixa(P, p, s); disponiveis += f ? f[1] : s.dias.filter(d => P.disp(p, d) && (P.fixas[p.id] || {})[d] !== 'F').length; }); });
     } else {
       P.pessoas.forEach(p => { if (!p.conta) return; const n = P.dias.filter(d => P.disp(p, d)).length; disponiveis += Math.ceil(n * J.trabalha / (J.trabalha + J.folga)); });
     }
     const porSemana = {};
     P.chaves.forEach(k => {
-      const n = P.pessoas.filter(p => p.chave === k && p.conta && !p.todaFixa).length;
-      const fixosSem = P.pessoas.filter(p => p.chave === k && p.conta && p.todaFixa).reduce((a, p) => a + Object.values(p.fixos).filter(v => v === 'T').length, 0);
+      const n = P.pessoas.filter(p => p.chave === k && p.conta && !p.todaFixa && !p.cob).length;
+      const fixosSem = P.pessoas.filter(p => p.chave === k && p.conta && p.todaFixa).reduce((a, p) => a + Object.values(p.fixos).filter(v => v === 'T').length, 0)
+        + P.pessoas.filter(p => p.chave === k && p.conta && p.cob).length * (J.tipo === 'semanal' ? 7 - (J.dias_semana || 7) : 0);
       const metaSem = [1, 2, 3, 4, 5, 6, 7].reduce((a, i) => { const t = (ctx.metas && (ctx.metas[k] || ctx.metas.U || ctx.metas)) || {}; return a + Number(t[i] || 0); }, 0);
       const cap = (J.tipo === 'semanal' ? n * (J.dias_semana || 7) : Math.round(n * 7 * J.trabalha / (J.trabalha + J.folga) * 10) / 10) + fixosSem;
       porSemana[k] = { pessoas: n, turnos: cap, meta: metaSem };
@@ -576,12 +595,23 @@
       P.dias.forEach(d => P.chaves.forEach(k => { if (cob[d][k] < P.meta[d][k]) desfalques.push({ data: d, turno: k, no_posto: cob[d][k], meta: P.meta[d][k] }); }));
       return { grade, alertas, cob, desfalques, duros: alertas.filter(a => a.nivel === 'erro').length };
     };
-    let r = avaliar(P.J.tipo === 'ciclo' ? gerarCiclo(P, opts) : gerarSemanal(P, opts));
+    // a busca roda só com quem não é cobertura; a cobertura entra depois, nas folgas de quem ela cobre
+    const temCob = P.pessoas.some(p => p.cob);
+    const Pb = temCob ? Object.assign({}, P, { pessoas: P.pessoas.filter(p => !p.cob) }) : P;
+    const cobrir = g => {
+      P.pessoas.filter(p => p.cob).forEach(p => {
+        const gt = g[p.cob] || {}, fx = P.fixas[p.id] || {}, gp = g[p.id] = {};
+        P.dias.forEach(d => { if (!P.ativo(p, d)) return; gp[d] = fx[d] ? fx[d] : (gt[d] === 'T' ? 'F' : 'T'); });
+      });
+      return g;
+    };
+    const busca = o => cobrir(P.J.tipo === 'ciclo' ? gerarCiclo(Pb, o) : gerarSemanal(Pb, o));
+    let r = avaliar(busca(opts));
     // se ficou dia descoberto ou regra quebrada e há gente suficiente, tenta de novo com outros pontos de partida e fica com a melhor
     if (P.J.tipo !== 'ciclo' && (r.duros || r.desfalques.length) && diag.disponiveis >= diag.exigidos) {
       const t0 = Date.now(), maxRod = opts.rodadas != null ? opts.rodadas : 4;
       for (let n = 1; n <= maxRod && (r.duros || r.desfalques.length) && Date.now() - t0 < 6000; n++) {
-        const r2 = avaliar(gerarSemanal(P, Object.assign({}, opts, { semente: (opts.semente || 7) * 31 + n * 977 })));
+        const r2 = avaliar(busca(Object.assign({}, opts, { semente: (opts.semente || 7) * 31 + n * 977 })));
         if (r2.duros < r.duros || (r2.duros === r.duros && r2.desfalques.length < r.desfalques.length)) r = r2;
       }
     }
@@ -603,5 +633,5 @@
   }
 
   return { gerar, validar, diagnostico, resumo, descreverRegra, normRegras, cobertura: (ctx, g) => cobertura(preparar(ctx), g), preparar, normJornada, faixa,
-    util: { pD, iso, somar, dow, fd, intervalo, NOME_DIA, NOME_DIA_LONGO, AUSENCIAS, ROTULO } };
+    util: { pD, iso, somar, dow, fd, intervalo, semanaAbs, NOME_DIA, NOME_DIA_LONGO, AUSENCIAS, ROTULO } };
 });
