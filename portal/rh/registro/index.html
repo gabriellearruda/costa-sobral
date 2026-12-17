@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Registro de acessos do RH · C&amp;S</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#D4AF37;--ink:#0D0D0D;--line:#E3E0D8;--line-2:#EFECE4;--txt:#2C2A26;--muted:#8a8578;--bg:#F5F4F1;--card:#fff;
+  --ok:#2e6b2a;--ok-b:#D7EBD3;--warn:#8a6100;--warn-b:#F8E7B5;--err:#9b2c20;--err-b:#F4D0CC;--na:#6b675e;--na-b:#ECEAE4}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{font-family:Montserrat,system-ui,sans-serif;color:var(--txt);background:var(--bg);min-height:100vh;font-size:13px}
+button,input,select{font-family:inherit}
+.topbar{height:56px;background:var(--ink);display:flex;align-items:center;gap:6px;padding:0 18px;position:sticky;top:0;z-index:60;border-bottom:2px solid var(--gold)}
+.topbar .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}.topbar .brand img{height:30px}
+.topbar .sp{flex:1}.lnk{color:#e7c77a;font-size:12px;text-decoration:none;margin-left:10px;cursor:pointer;background:none;border:0}
+.wrap{max-width:1360px;margin:0 auto;padding:20px 18px 70px}
+h1.t{font-family:'Playfair Display',Georgia,serif;font-size:26px;font-weight:700;color:var(--ink)}
+.sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px}.ph .grow{flex:1}
+.btn{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:8px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#fff;color:var(--txt)}
+.btn:hover{border-color:#cfc6ae}.btn-gold{background:var(--gold);color:#111;border-color:var(--gold)}.btn-gold:hover{background:#c9a42f}
+.btn-ink{background:var(--ink);color:#fff;border-color:var(--ink)}.btn-err{background:var(--err-b);color:var(--err);border-color:#efc3bd}
+.btn-sm{padding:4px 9px;font-size:11.5px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.mes{display:flex;align-items:center;gap:6px}.mes input{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px;font-weight:600;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.kpi .v{font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:700;color:var(--ink);margin-top:4px}
+.kpi .s{font-size:11.5px;color:var(--muted);margin-top:2px}.kpi .s b.p{color:var(--warn)}.kpi .s b.g{color:var(--ok)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 13px;font-size:13px;font-weight:600;color:#6b675e;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--gold)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar .grow{flex:1}
+.bar input[type=search]{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;min-width:220px;background:#fff}
+.tbw{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table.tb{width:100%;border-collapse:collapse;min-width:900px}
+.tb th{background:var(--ink);color:#fff;font-size:11px;font-weight:700;text-align:left;padding:9px 10px;white-space:nowrap;position:sticky;top:0}
+.tb td{padding:7px 10px;border-top:1px solid var(--line-2);vertical-align:middle}
+.tb tr:hover td{background:#FBFAF6}.tb td.r,.tb th.r{text-align:right}.tb td.c,.tb th.c{text-align:center}
+.tb tfoot td{font-weight:700;background:#F7F5EF}
+.tb input[type=number],.tb input[type=date],.tb select{height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12px;background:#fff}
+.tb input[type=number]{width:96px;text-align:right}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;white-space:nowrap}
+.p-Pendente{background:var(--warn-b);color:var(--warn)}.p-Pago{background:var(--ok-b);color:var(--ok)}.p-na{background:var(--na-b);color:var(--na)}
+.env{font-size:11px;color:var(--ok);font-weight:600}.muted{color:var(--muted)}.small{font-size:12px}.tiny{font-size:11px}
+.vazio{text-align:center;color:var(--muted);padding:34px 10px}
+.spin{width:26px;height:26px;border:3px solid #e7e2d4;border-top-color:var(--gold);border-radius:50%;animation:g .8s linear infinite;margin:40px auto}@keyframes g{to{transform:rotate(360deg)}}
+.msg{border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}.msg.aviso{background:var(--warn-b);color:#5a4300}.msg.info{background:#EEF2F7;color:#2a4f7a}
+.ov{position:fixed;inset:0;background:rgba(13,13,13,.45);z-index:90;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+.mdl{background:#fff;border-radius:14px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mdl .hd{padding:16px 18px;border-bottom:1px solid var(--line);font-family:'Playfair Display',Georgia,serif;font-size:19px;font-weight:700}
+.mdl .bd{padding:16px 18px}.mdl .rod{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.grid2 .full{grid-column:1/-1}
+.fld label{display:block;font-size:11.5px;font-weight:700;color:#5c574c;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px;background:#fff}
+.fld textarea{height:60px;padding:8px 10px;resize:vertical}
+.tot{background:#F7F5EF;border-radius:8px;padding:10px 12px;font-weight:700;display:flex;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-left:4px solid var(--gold);border-radius:8px;padding:11px 16px;font-size:12.5px;z-index:120;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}#toast.err{border-left-color:#e0574a}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}.topbar .brand span{display:none}}
+</style>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/portal/"><img src="/app/icons/apple-touch-icon.png" alt="C&amp;S"><span>· Registro de acessos do RH</span></a><span class="sp"></span><a class="lnk" href="/portal/">Portal</a><button class="lnk" id="bt-sair">Sair</button></header>
+<main class="wrap" id="app"><div class="spin"></div></main>
+<div id="toast"></div>
+<script src="/app/vendor/supabase.js"></script>
+<script src="/app/config.js"></script>
+<script src="/portal/_comum/cs-auth.js"></script>
+<script>
+'use strict';
+/* C&S · Registro de acessos do RH — quem respondeu "Sim, faço parte do RH" e abriu
+   o Prontuário, o Banco de Talentos ou a Folha. Só a diretoria consulta. Tabela: rh_registro_acessos (SQL 23). */
+let sb; const S = { mes: hoje().slice(0, 7), sistema: '', q: '', l: [] };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 4200); }
+const quando = s => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const aparelho = ua => /iphone|ipad/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : /windows/i.test(ua) ? 'Windows' : /mac os/i.test(ua) ? 'Mac' : (ua ? 'Outro' : '—');
+async function carregar() {
+  $('lista').innerHTML = '<div class="spin"></div>';
+  const [y, m] = S.mes.split('-').map(Number);
+  const ini = new Date(y, m - 1, 1).toISOString(), fim = new Date(y, m, 1).toISOString();
+  const { data, error } = await sb.from('rh_registro_acessos').select('*').gte('em', ini).lt('em', fim).order('em', { ascending: false }).limit(5000);
+  if (error) { $('lista').innerHTML = `<div class="vazio">${esc(error.message)}</div>`; return; }
+  S.l = data; desenharLista();
+}
+function desenharLista() {
+  const q = norm(S.q);
+  const l = S.l.filter(r => (!S.sistema || r.sistema === S.sistema) && (!q || norm(r.nome + ' ' + r.email).includes(q)));
+  const pessoas = new Set(l.map(r => r.user_id)).size;
+  const sistemas = Array.from(new Set(S.l.map(r => r.sistema))).sort();
+  $('f-sis').innerHTML = '<option value="">Todos os sistemas</option>' + sistemas.map(x => `<option ${x === S.sistema ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  $('resumo').textContent = `${l.length} acesso(s) de ${pessoas} pessoa(s)`;
+  $('lista').innerHTML = `<div class="tbw"><table class="tb" style="min-width:700px"><thead><tr><th>Data e hora</th><th>Nome</th><th>E-mail</th><th>Perfil no portal</th><th>Sistema</th><th>Aparelho</th></tr></thead><tbody>
+    ${l.length ? l.map(r => `<tr><td>${quando(r.em)}</td><td><b>${esc(r.nome || '—')}</b></td><td>${esc(r.email)}</td><td class="small">${esc((r.papeis || []).join(', '))}</td><td>${esc(r.sistema)}</td><td class="small muted" title="${esc(r.navegador)}">${aparelho(r.navegador)}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="vazio">Nenhum acesso neste mês.</td></tr>'}</tbody></table></div>`;
+}
+(async () => {
+  try {
+    const r = await CSAuth.iniciar({ sistema: 'Registro de acessos do RH', papeis: ['diretoria'] });
+    sb = r.sb; $('bt-sair').onclick = () => CSAuth.sair();
+    $('app').innerHTML = `
+      <div class="ph"><div class="grow"><h1 class="t">Registro de acessos do RH</h1><div class="sub">Quem confirmou "Você faz parte do RH?" e abriu o Prontuário, o Banco de Talentos ou a Folha.</div></div>
+        <div class="mes"><input type="month" id="f-mes" value="${S.mes}"></div></div>
+      <div class="bar"><select id="f-sis" style="height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff"></select>
+        <input type="search" id="f-q" placeholder="Buscar nome ou e-mail"><span class="grow"></span><span class="small muted" id="resumo"></span></div>
+      <div id="lista"></div>`;
+    $('f-mes').onchange = ev => { if (ev.target.value) { S.mes = ev.target.value; carregar(); } };
+    $('f-sis').onchange = ev => { S.sistema = ev.target.value; desenharLista(); };
+    $('f-q').oninput = ev => { S.q = ev.target.value; desenharLista(); };
+    await carregar();
+  } catch (e) { $('app').innerHTML = `<div class="vazio">Não foi possível carregar: ${esc(e.message || e)}</div>`; toast(String(e.message || e), true); }
+})();
+</script>
+</body>
+</html>

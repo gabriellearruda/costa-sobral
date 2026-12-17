@@ -283,6 +283,9 @@ details.raw pre{white-space:pre-wrap;font-size:11.5px;max-height:220px;overflow:
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<script src="/app/config.js"></script>
+<script src="/portal/_comum/cs-auth.js"></script>
+<script src="/portal/_comum/cs-rh.js"></script>
 </head>
 <body>
 
@@ -662,6 +665,11 @@ async function boot(){
   $('#demoHint').hidden=!DEMO;$('#modeBadge').hidden=!DEMO;
   $('#lgUserLbl').textContent=DEMO?'Usuário':'E-mail';
   if(!DEMO){try{await loadScript(LIBS.supabase);SB.init()}catch(e){showLogin('Não foi possível conectar ao banco de dados. Verifique a internet e recarregue a página.');return}}
+  if(!DEMO){
+    // login único: entra com a sessão do portal C&S (cs-rh.js) — sem segunda tela de login
+    const r=await CSRH.entrar({sistema:'Banco de Talentos',projeto:{cliente:SB.cli,url:CONFIG.SUPABASE_URL,chave:CONFIG.SUPABASE_ANON_KEY}});
+    S.user=SB.user(r.rh.user);await enter();return;
+  }
   let u=null;try{u=await B.session()}catch(e){}
   if(u){S.user=u;await enter()}else showLogin();
 }
@@ -672,7 +680,7 @@ $('#loginForm').addEventListener('submit',async ev=>{
   catch(e){showLogin(e.message||'Não foi possível entrar.')}
   finally{btn.disabled=false;btn.textContent='Entrar'}
 });
-$('#logoutBtn').addEventListener('click',async()=>{await B.logout();S.user=null;closeLayer();showLogin()});
+$('#logoutBtn').addEventListener('click',async()=>{if(!DEMO)return CSRH.sair(SB.cli);await B.logout();S.user=null;closeLayer();showLogin()});
 async function enter(){
   $('#login').hidden=true;$('#app').hidden=false;$('#userName').textContent=S.user.nome;
   $('#main').innerHTML='<div class="empty"><span class="spin"></span>Carregando currículos…</div>';

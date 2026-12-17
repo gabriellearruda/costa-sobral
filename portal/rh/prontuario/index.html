@@ -8,6 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/app/config.js"></script>
+<script src="/portal/_comum/cs-auth.js"></script>
+<script src="/portal/_comum/cs-rh.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>:root{
@@ -204,6 +207,7 @@ details.outros[open] summary:before{content:'− '}
 details.card>summary::-webkit-details-marker{display:none}
 @media(max-width:860px){.rs-grid{grid-template-columns:1fr}.rs-side{position:static}}
 @media(max-width:700px){.ficha-acts{justify-content:flex-start}}
+#lgEmail,#lgSenha,#loginBtn,#login [data-act="esqueci"]{display:none!important}
 </style>
 </head>
 <body>
@@ -218,7 +222,7 @@ details.card>summary::-webkit-details-marker{display:none}
     <button class="btn-gold" id="loginBtn" data-act="entrar">Entrar</button>
     <div class="login-err" id="loginErr"></div>
     <button class="link" data-act="esqueci">Esqueci minha senha</button>
-    <button class="link hidden" id="btnSair2" data-act="sair">Sair e entrar com outro e-mail</button>
+    <button class="link hidden" id="btnSair2" data-act="sair">Sair do portal</button>
   </div>
 </section>
 
@@ -2229,7 +2233,7 @@ async function carregarUsuarios(){ const box=$('#uLista'); if(!box) return;
   <td><select data-chg="papelUser" data-id="${u.user_id}" style="width:auto">${opts([['admin','Admin'],['dp','DP / RH'],['diretoria','Diretoria'],['supervisor','Supervisor']],u.papel)}</select></td>
   <td><input type="checkbox" ${u.ativo?'checked':''} data-chg="ativoUser" data-id="${u.user_id}" ${u.user_id===S.user.id?'disabled':''}></td></tr>`).join('')}</table></div>`; }
 ACT.concederAcesso=async()=>{ const e=$('#uEmail').value.trim(); if(!e) return toast('Informe o e-mail.');
-  const r=await api.grant(e,$('#uPapel').value,$('#uNome').value.trim()); if(r==='nao_encontrado') return toast('E-mail não encontrado entre os usuários do Portal C&S.');
+  const r=await api.grant(e,$('#uPapel').value,$('#uNome').value.trim()); if(r==='nao_encontrado') return toast('Este e-mail ainda não abriu o Prontuário. A pessoa precisa entrar uma vez pelo portal (Prontuário do Colaborador); depois conceda o acesso aqui.');
   toast('Acesso concedido.'); $('#uEmail').value=''; $('#uNome').value=''; carregarUsuarios(); };
 ACT.papelUser=async(d,el)=>{ const {error}=await sb.from('rh_acessos').update({papel:el.value}).eq('user_id',d.id); if(error) throw error; toast('Perfil alterado.'); };
 ACT.ativoUser=async(d,el)=>{ const {error}=await sb.from('rh_acessos').update({ativo:el.checked}).eq('user_id',d.id); if(error) throw error; toast(el.checked?'Acesso reativado.':'Acesso bloqueado.'); };
@@ -2332,7 +2336,7 @@ async function aposLogin(user){
   S.user=user;
   const {data,error}=await sb.from('rh_acessos').select('*').eq('user_id',user.id).maybeSingle();
   if(error||!data||!data.ativo){
-    loginMsg(error?('Erro: '+error.message):'Seu usuário ainda não tem acesso ao Prontuário. Peça ao administrador para liberar o seu e-mail.');
+    loginMsg(error?('Erro: '+error.message):'Seu usuário entrou pelo portal, mas ainda não tem perfil no Prontuário. Peça ao administrador do Prontuário para liberar o seu e-mail (Usuários > Conceder).');
     $('#btnSair2').classList.remove('hidden'); return; }
   S.papel=data.papel; $('#loginBtn').textContent='Carregando…';
   await loadAll(); mostrarApp();
@@ -2350,8 +2354,9 @@ async function iniciar(){
   sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,storageKey:'cs-prontuario-auth'}});
   sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ const p=prompt('Digite a nova senha (mínimo 8 caracteres):');
     if(p&&p.length>=8){ const {error}=await sb.auth.updateUser({password:p}); alert(error?error.message:'Senha alterada.'); } } });
-  const {data:{session}}=await sb.auth.getSession();
-  if(session?.user) await aposLogin(session.user).catch(e=>loginMsg(e.message));
+  // login único: entra com a sessão do portal C&S (cs-rh.js) — sem segunda tela de login
+  const r=await CSRH.entrar({sistema:'Prontuário',projeto:{cliente:sb,url:SUPABASE_URL,chave:SUPABASE_ANON_KEY}});
+  await aposLogin(r.rh.user).catch(e=>loginMsg(e.message));
 }
 
 ACT.entrar=async()=>{
@@ -2365,7 +2370,7 @@ ACT.entrar=async()=>{
 ACT.esqueci=async()=>{ const email=$('#lgEmail').value.trim(); if(!email) return loginMsg('Digite seu e-mail acima e clique de novo.');
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}); loginMsg(error?error.message:'Enviamos um link de redefinição para o seu e-mail.'); };
 ACT.sair=async()=>{ if(DEMO){ if(confirm('Apagar os dados de demonstração e recomeçar?')){ localStorage.removeItem(DemoStore.key); location.reload(); } return; }
-  await sb.auth.signOut(); location.hash=''; location.reload(); };
+  location.hash=''; await CSRH.sair(sb); };
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&['lgEmail','lgSenha'].includes(e.target.id)) ACT.entrar(); });
 
 /* ---------- dados fictícios para a demonstração ---------- */

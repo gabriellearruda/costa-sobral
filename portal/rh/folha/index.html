@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>C&S · Portal de Folha de Pagamento</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/app/vendor/supabase.js"></script>
+<script src="/app/config.js"></script>
+<script src="/portal/_comum/cs-auth.js"></script>
+<script src="/portal/_comum/cs-rh.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -157,11 +161,7 @@ tr.subtotal .c-emp,tr.subtotal .c-nome{background:var(--black)!important;color:v
     <div class="login-rule"></div>
     <h1>Portal de Folha</h1>
     <p>Acesso restrito · Departamento Pessoal</p>
-    <div class="pw-field">
-      <input id="pw" type="password" placeholder="Senha de acesso" autocomplete="off"
-        onkeydown="if(event.key==='Enter')tryLogin()">
-    </div>
-    <button class="btn-gold" onclick="tryLogin()">Entrar</button>
+    <p style="margin-top:14px">Carregando…</p>
     <div class="login-err" id="loginErr"></div>
     <div class="login-foot">MOVENDO CONFIANÇA, GERANDO VALOR</div>
   </div>
@@ -207,12 +207,13 @@ tr.subtotal .c-emp,tr.subtotal .c-nome{background:var(--black)!important;color:v
 <div class="toast" id="toast"></div>
 
 <script>
-const ROSTER = [{"emp": "COSTA", "nome": "CLAUDIO DOS REIS", "cargo": "PORTEIRO NOTURNO", "posto": "SOLAR DAS OLIVEIRAS", "escala": "12x36", "ajuste": 1, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 288.35, "def_reflexo": 55.45, "def_intraj": 270.33, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "ELIETE DA SILVA NASCIMENTO", "cargo": "PORTEIRA  DIURNO", "posto": "SOLAR DAS OLIVEIRAS", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 12.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "FELIPE PEDROSA SPEZIO", "cargo": "ZELADOR", "posto": "SOLAR DAS OLIVEIRAS", "escala": "6x1 (c/ sáb)", "ajuste": -1, "bruto": 2351.12, "acumulo": 470.22, "bonif": 0.0, "vtd": 12.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "FLAVIO  CASTRO", "cargo": "PORTEIRO DIURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 1, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": true, "semEscala": false}, {"emp": "COSTA", "nome": "GABRIEL HENRIQUE CRUZ SANTOS PARENTE", "cargo": "PORTEIRO NOTURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "GEOVANA ALMEIDA DE MEDEIROS", "cargo": "PORTEIRA", "posto": "PETROPOLIS", "escala": "12x36", "ajuste": 1, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 12.4, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "HERMES JOSE BATISTA DA SILVA", "cargo": "ZELADOR", "posto": "PETROPOLIS", "escala": "6x1 (c/ sáb)", "ajuste": 0, "bruto": 2351.12, "acumulo": 470.22, "bonif": 400.0, "vtd": 12.4, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "INARA KAROLINY DE JESUS SANTOS", "cargo": "AUX. DE LIMPEZA", "posto": "PETROPOLIS", "escala": "", "ajuste": 0, "bruto": 1837.4, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "COSTA", "nome": "JESSICA MARIA DA SILVA", "cargo": "AUX. DE LIMPEZA", "posto": "SOLAR DAS OLIVEIRAS", "escala": "6x1 (c/ sáb)", "ajuste": -2, "bruto": 1837.4, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": true, "semEscala": false}, {"emp": "COSTA", "nome": "JOANA DA SILVA", "cargo": "AUX.DE LIMPEZA", "posto": "PETROPOLIS", "escala": "6x1 (c/ sáb)", "ajuste": 0, "bruto": 1837.4, "acumulo": 0.0, "bonif": 500.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "JOANE ESTHERE DELICE", "cargo": "AUX. DE LIMPEZA", "posto": "ECOWAY", "escala": "6x1 (c/ sáb)", "ajuste": 0, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "JOÃO VITOR SILVA GOMES ALENCAR", "cargo": "PORTEIRO DIURNO", "posto": "SERRA VERDE", "escala": "6x1", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "JOSE EDIMAR BORGES DE IMA", "cargo": "PORTEIRO NOTURNO", "posto": "PETROPOLIS", "escala": "12x36", "ajuste": 1, "bruto": 2162.6, "acumulo": 0.0, "bonif": 200.0, "vtd": 12.4, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "JULIA VITORIA MACEDO RAMOS", "cargo": "ASSISTENTE ADM", "posto": "BASE ADM", "escala": "", "ajuste": 0, "bruto": 1837.4, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "COSTA", "nome": "KAREN ZIOTTI SILVA", "cargo": "ASSISTENTE RH", "posto": "BASE ADM", "escala": "6x1 (c/ sáb)", "ajuste": 0, "bruto": 3500, "acumulo": 0.0, "bonif": 0.0, "vtd": 12.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "LUANA COSTA NASCIMENTO", "cargo": "PORTEIRA  DIURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "LUANA SILVA FAUSTINO", "cargo": "PORTEIRA NOTURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "MARCELE INES DE OLINDA", "cargo": "PORTEIRA DIURNO", "posto": "SOLAR DAS OLIVEIRAS", "escala": "12x36", "ajuste": 1, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "MARIE RUBENS", "cargo": "AUX. DE LIMPEZA", "posto": "ECOWAY", "escala": "6x1 (c/ sáb)", "ajuste": 0, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "PEDRO HENRIQUE", "cargo": "PORTEIRO  DIURNO", "posto": "PETROPOLIS", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "RAFAEL SANTOS RIBEIRO", "cargo": "PORTEIRO NOTURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 29.3, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "ROSANGELA APARECIDA BARBOSA", "cargo": "AUX DE LIMPEZA", "posto": "HIGH", "escala": "6x1 (s/ sáb)", "ajuste": 4, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 16, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "SAMYLA BONFIM DE SOUZA DIAS", "cargo": "PORTEIRA DIURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "STEFANY GOMES DOS SANTOS", "cargo": "AUXILIAR DE LIMPEZA", "posto": "HIGH", "escala": "6x1 (s/ sáb)", "ajuste": -4, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 15.9, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "SUZY SILVA DIAS DOS SANTOS", "cargo": "PORTEIRA DIURNO", "posto": "STUDIO", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 21.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "VALDICK CRUZ SANTOS", "cargo": "PORTEIRO DIURNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "VICTOR HEITOR BUENO", "cargo": "PORTEIRO NOTUNO", "posto": "HIGH", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "COSTA", "nome": "WELLINGTON CAETANO ALVES", "cargo": "PORTEIRO NOTURNO", "posto": "PETROPOLIS", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 12.4, "vrd": 21.8, "def_not": 270.33, "def_reflexo": 51.99, "def_intraj": 253.43, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "ADRIANA PEREIRA FAUSTINO", "cargo": "AUXILIAR DE LIMPEZ                        1.837,40", "posto": "ECOWAY", "escala": "6x1 (c/ sáb)", "ajuste": -16, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "ANA CRISTINA", "cargo": "AUXILIAR DE LIMPEZ                        1.837,40", "posto": "STUDIO", "escala": "", "ajuste": 25, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "ANDREIA CORRO", "cargo": "PORTEIRA NOTURNO2162,60", "posto": "STUDIO", "escala": "6x1 (s/ sáb)", "ajuste": -6, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "BRUNIELLY", "cargo": "PORTEIRA DIURNA", "posto": "STUDIO", "escala": "", "ajuste": 16, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "DANILO  DE OLIVEIRA SANTOS", "cargo": "PORTEIRO NOTURNO                        2.162,60", "posto": "ECOWAY", "escala": "12x36", "ajuste": -6, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 10.6, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "FRANCISCA VANDERLEIA", "cargo": "AUXILIAR DE LIMPEZ                        1.837,40", "posto": "STUDIO", "escala": "", "ajuste": 26, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "JOYCE GOMES", "cargo": "AUXILIAR DE LIMPEZ                        1.837,40", "posto": "STUDIO", "escala": "6x1 (s/ sáb)", "ajuste": -2, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 15.9, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": true, "semEscala": false}, {"emp": "C&S", "nome": "LILIANE", "cargo": "AUXILIAR DE LIMPEZA", "posto": "HIGH", "escala": "", "ajuste": 11, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 16, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "MARIANE  VIRGINIA", "cargo": "AUXILIAR DE LIMPEZ                        1.837,40", "posto": "STUDIO", "escala": "", "ajuste": 26, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 18.76, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "PALOMA SILVA", "cargo": "PORTEIRA NOTUNA", "posto": "STUDIO", "escala": "", "ajuste": 15, "bruto": 2162.6, "acumulo": 432.52, "bonif": 0.0, "vtd": 18.96, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}, {"emp": "C&S", "nome": "RAFAEL SANTOS RIBEIRO", "cargo": "ZELADOR", "posto": "STUDIO", "escala": "12x36", "ajuste": 0, "bruto": 2755.39, "acumulo": 551.08, "bonif": 1200.0, "vtd": 29.3, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "ROSANGELA  APARECIDA DOS REIS", "cargo": "AUX. DE LIMPEZA", "posto": "VOLANTE", "escala": "6x1 (c/ sáb)", "ajuste": -5, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 16, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "VANESSA DOS SANTOS CUNHA", "cargo": "AUXILIAR DE LIMPEZA", "posto": "ECOWAY", "escala": "6x1 (c/ sáb)", "ajuste": -19, "bruto": 1837.4, "acumulo": 367.48, "bonif": 0.0, "vtd": 11.64, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "YURI LIMA", "cargo": "PORTEIRO NOTURNO                        2.162,60", "posto": "SOLAR DAS OLIVEIRAS", "escala": "12x36", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 12.6, "vrd": 21.8, "def_not": 270.33, "def_reflexo": 51.99, "def_intraj": 253.43, "conferir": false, "semEscala": false}, {"emp": "C&S", "nome": "ALOÍSIO", "cargo": "", "posto": "", "escala": "", "ajuste": 0, "bruto": 2162.6, "acumulo": 0.0, "bonif": 0.0, "vtd": 0, "vrd": 21.8, "def_not": 0, "def_reflexo": 0, "def_intraj": 0, "conferir": false, "semEscala": true}];
+// O quadro (com salários) fica no banco do portal (rh_folha_dados), não mais neste arquivo público.
+let ROSTER = [];
 const DEFAULT_PARAMS = {
-  senha:"cs2026", div:30, dsr:0, feriado:2, atestReduzVTVR:true,
+  div:30, dsr:0, feriado:2, atestReduzVTVR:true,
   cestaCheia:151.91, minDias:15, assidCheia:315, as1:240, as2:140,
   vrcop:0.067, vtcop:0.06, horas:220, seguro:3,
-  apiUrl:"", apiToken:"CS-FOLHA-2026",
+  apiUrl:"", apiToken:"",
   escala:{"12x36":15,"6x1 (c/ sáb)":26,"6x1 (s/ sáb)":22,"6x1":26,"5x2":22,"ADM":22}
 };
 let PARAMS = JSON.parse(JSON.stringify(DEFAULT_PARAMS));
@@ -222,29 +223,48 @@ function mkId(emp,nome){ return (emp+'|'+String(nome).trim()).toUpperCase(); }
 function seedRoster(){ return ROSTER.map(p=>Object.assign({id:mkId(p.emp,p.nome)},p)); }
 async function saveRoster(){ await Store.set('cs_roster',JSON.stringify(R)); }
 
-/* ---------- storage (window.storage → localStorage → memory) ---------- */
+/* ---------- storage: quadro e parâmetros no banco do portal (só RH/diretoria); o resto neste navegador ---------- */
+let FOLHA_DB=null; const NO_BANCO=['cs_roster','cs_params'];
 const _mem={};
 const Store={
-  async get(k){ try{if(window.storage){const r=await window.storage.get(k);return r?r.value:null;}}catch(e){}
+  async get(k){
+    if(FOLHA_DB&&NO_BANCO.includes(k)){ const {data,error}=await FOLHA_DB.from('rh_folha_dados').select('valor').eq('chave',k).maybeSingle();
+      if(error) throw error; return data?JSON.stringify(data.valor):null; }
     try{return localStorage.getItem(k);}catch(e){} return _mem[k]??null; },
-  async set(k,v){ try{if(window.storage){await window.storage.set(k,v);return;}}catch(e){}
+  async set(k,v){
+    if(FOLHA_DB&&NO_BANCO.includes(k)){ const {error}=await FOLHA_DB.from('rh_folha_dados').upsert({chave:k,valor:JSON.parse(v),atualizado_em:new Date().toISOString()});
+      if(error){ toast('Não foi possível salvar no banco: '+error.message); throw error; } return; }
     try{localStorage.setItem(k,v);return;}catch(e){} _mem[k]=v; },
-  async list(pfx){ try{if(window.storage){const r=await window.storage.list(pfx);return r?r.keys:[];}}catch(e){}
+  async list(pfx){
     try{return Object.keys(localStorage).filter(k=>k.startsWith(pfx));}catch(e){} return Object.keys(_mem).filter(k=>k.startsWith(pfx)); }
 };
+// 1º acesso: leva para o banco o que estava salvo neste navegador (ou o quadro original) e limpa a cópia local
+async function carregarDoBanco(k){
+  let v=await Store.get(k);
+  if(v==null){
+    let loc=null; try{loc=localStorage.getItem(k);}catch(e){}
+    if(loc==null&&k==='cs_roster'){ const {data}=await FOLHA_DB.from('rh_folha_dados').select('valor').eq('chave','cs_roster_original').maybeSingle();
+      if(data&&Array.isArray(data.valor)) loc=JSON.stringify(data.valor.map(p=>Object.assign({id:mkId(p.emp,p.nome)},p))); }
+    if(loc!=null){ await Store.set(k,loc); v=loc; }
+  }
+  try{localStorage.removeItem(k);}catch(e){}
+  return v;
+}
 
 /* ---------- init ---------- */
 (async function(){
-  const sp=await Store.get('cs_params'); if(sp){try{PARAMS=Object.assign(JSON.parse(JSON.stringify(DEFAULT_PARAMS)),JSON.parse(sp));}catch(e){}}
-  const sr=await Store.get('cs_roster'); if(sr){try{R=JSON.parse(sr);}catch(e){R=seedRoster();}} else R=seedRoster();
+  // login único: sessão do portal C&S + "Você faz parte do RH?" (cs-rh.js). Não existe mais senha da Folha.
+  const r=await CSRH.entrar({sistema:'Folha de Pagamento'}); FOLHA_DB=r.sb;
   const d=new Date(); document.getElementById('competencia').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  try{
+    const sp=await carregarDoBanco('cs_params'); if(sp){try{const x=JSON.parse(sp); delete x.senha; PARAMS=Object.assign(JSON.parse(JSON.stringify(DEFAULT_PARAMS)),x);}catch(e){}}
+    const sr=await carregarDoBanco('cs_roster'); R=[]; if(sr){try{R=JSON.parse(sr);}catch(e){}}
+  }catch(e){
+    document.getElementById('loginErr').textContent='Não foi possível carregar o quadro da Folha: '+(e.message||e);
+    return;
+  }
+  document.getElementById('login').classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); initMonth(); renderGrid();
 })();
-
-function tryLogin(){
-  const v=document.getElementById('pw').value;
-  if(v===PARAMS.senha){ if(!R.length)R=seedRoster(); document.getElementById('login').classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); initMonth(); renderGrid(); }
-  else{ document.getElementById('loginErr').textContent='Senha incorreta.'; document.getElementById('pw').select(); }
-}
 
 /* ---------- monthly state ---------- */
 function blankMonth(p){ return {ajuste:p.ajuste||0,faltas:0,atestados:0,atraso:0,feriado:0,
@@ -352,8 +372,6 @@ function openParams(){
       ${row('vtcop','VT coparticipação (fração, ex 0.06)',P.vtcop)}
       <div class="full">Dias por escala</div>
       ${Object.keys(P.escala).map(e=>`<label>${e}</label><input id="e_${e}" type="number" value="${P.escala[e]}">`).join('')}
-      <div class="full">Acesso</div>
-      <label>Senha do portal</label><input id="p_senha" type="text" value="${P.senha}">
       <div class="full">Integração com Google Drive (Apps Script)</div>
       <label>URL do Web App (termina em /exec)</label><input id="p_apiUrl" type="text" value="${P.apiUrl||''}" placeholder="cole aqui após publicar o Apps Script">
       <label>Token de segurança (igual ao do script)</label><input id="p_apiToken" type="text" value="${P.apiToken||''}">
@@ -369,7 +387,6 @@ function openParams(){
 async function saveParams(){
   ['div','dsr','feriado','horas','seguro','cestaCheia','minDias','assidCheia','as1','as2','vrcop','vtcop'].forEach(k=>PARAMS[k]=parseFloat(document.getElementById('p_'+k).value)||0);
   Object.keys(PARAMS.escala).forEach(e=>PARAMS.escala[e]=parseFloat(document.getElementById('e_'+e).value)||0);
-  PARAMS.senha=document.getElementById('p_senha').value||PARAMS.senha;
   PARAMS.apiUrl=document.getElementById('p_apiUrl').value.trim();
   PARAMS.apiToken=document.getElementById('p_apiToken').value.trim();
   await Store.set('cs_params',JSON.stringify(PARAMS));
