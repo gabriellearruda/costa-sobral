@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pagamentos de Pessoal · C&amp;S</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#D4AF37;--ink:#0D0D0D;--line:#E3E0D8;--line-2:#EFECE4;--txt:#2C2A26;--muted:#8a8578;--bg:#F5F4F1;--card:#fff;
+  --ok:#2e6b2a;--ok-b:#D7EBD3;--warn:#8a6100;--warn-b:#F8E7B5;--err:#9b2c20;--err-b:#F4D0CC;--na:#6b675e;--na-b:#ECEAE4}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{font-family:Montserrat,system-ui,sans-serif;color:var(--txt);background:var(--bg);min-height:100vh;font-size:13px}
+button,input,select{font-family:inherit}
+.topbar{height:56px;background:var(--ink);display:flex;align-items:center;gap:6px;padding:0 18px;position:sticky;top:0;z-index:60;border-bottom:2px solid var(--gold)}
+.topbar .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}.topbar .brand img{height:30px}
+.topbar .sp{flex:1}.lnk{color:#e7c77a;font-size:12px;text-decoration:none;margin-left:10px;cursor:pointer;background:none;border:0}
+.wrap{max-width:1360px;margin:0 auto;padding:20px 18px 70px}
+h1.t{font-family:'Playfair Display',Georgia,serif;font-size:26px;font-weight:700;color:var(--ink)}
+.sub{color:var(--muted);font-size:12.5px;margin-top:3px}
+.ph{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:16px}.ph .grow{flex:1}
+.btn{font-size:12.5px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:8px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#fff;color:var(--txt)}
+.btn:hover{border-color:#cfc6ae}.btn-gold{background:var(--gold);color:#111;border-color:var(--gold)}.btn-gold:hover{background:#c9a42f}
+.btn-ink{background:var(--ink);color:#fff;border-color:var(--ink)}.btn-err{background:var(--err-b);color:var(--err);border-color:#efc3bd}
+.btn-sm{padding:4px 9px;font-size:11.5px}.btn:disabled{opacity:.5;cursor:not-allowed}
+.mes{display:flex;align-items:center;gap:6px}.mes input{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px;font-weight:600;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.kpi .v{font-family:'Playfair Display',Georgia,serif;font-size:22px;font-weight:700;color:var(--ink);margin-top:4px}
+.kpi .s{font-size:11.5px;color:var(--muted);margin-top:2px}.kpi .s b.p{color:var(--warn)}.kpi .s b.g{color:var(--ok)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 13px;font-size:13px;font-weight:600;color:#6b675e;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--gold)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.bar .grow{flex:1}
+.bar input[type=search]{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;min-width:220px;background:#fff}
+.tbw{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table.tb{width:100%;border-collapse:collapse;min-width:900px}
+.tb th{background:var(--ink);color:#fff;font-size:11px;font-weight:700;text-align:left;padding:9px 10px;white-space:nowrap;position:sticky;top:0}
+.tb td{padding:7px 10px;border-top:1px solid var(--line-2);vertical-align:middle}
+.tb tr:hover td{background:#FBFAF6}.tb td.r,.tb th.r{text-align:right}.tb td.c,.tb th.c{text-align:center}
+.tb tfoot td{font-weight:700;background:#F7F5EF}
+.tb input[type=number],.tb input[type=date],.tb select{height:30px;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:12px;background:#fff}
+.tb input[type=number]{width:96px;text-align:right}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:2px 9px;white-space:nowrap}
+.p-Pendente{background:var(--warn-b);color:var(--warn)}.p-Pago{background:var(--ok-b);color:var(--ok)}.p-na{background:var(--na-b);color:var(--na)}
+.env{font-size:11px;color:var(--ok);font-weight:600}.muted{color:var(--muted)}.small{font-size:12px}.tiny{font-size:11px}
+.vazio{text-align:center;color:var(--muted);padding:34px 10px}
+.spin{width:26px;height:26px;border:3px solid #e7e2d4;border-top-color:var(--gold);border-radius:50%;animation:g .8s linear infinite;margin:40px auto}@keyframes g{to{transform:rotate(360deg)}}
+.msg{border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}.msg.aviso{background:var(--warn-b);color:#5a4300}.msg.info{background:#EEF2F7;color:#2a4f7a}
+.ov{position:fixed;inset:0;background:rgba(13,13,13,.45);z-index:90;display:flex;align-items:flex-start;justify-content:center;padding:6vh 14px;overflow:auto}
+.mdl{background:#fff;border-radius:14px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mdl .hd{padding:16px 18px;border-bottom:1px solid var(--line);font-family:'Playfair Display',Georgia,serif;font-size:19px;font-weight:700}
+.mdl .bd{padding:16px 18px}.mdl .rod{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.grid2 .full{grid-column:1/-1}
+.fld label{display:block;font-size:11.5px;font-weight:700;color:#5c574c;margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px;background:#fff}
+.fld textarea{height:60px;padding:8px 10px;resize:vertical}
+.tot{background:#F7F5EF;border-radius:8px;padding:10px 12px;font-weight:700;display:flex;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;border-left:4px solid var(--gold);border-radius:8px;padding:11px 16px;font-size:12.5px;z-index:120;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}#toast.err{border-left-color:#e0574a}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}.topbar .brand span{display:none}}
+</style>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/portal/"><img src="/app/icons/apple-touch-icon.png" alt="C&amp;S"><span>· Pagamentos de Pessoal</span></a><span class="sp"></span><a class="lnk" href="/portal/">Portal</a><a class="lnk" href="/portal/adm/custos/">Custos Gerais</a><button class="lnk" id="bt-sair">Sair</button></header>
+<main class="wrap" id="app"><div class="spin"></div></main>
+<div id="toast"></div>
+<script src="/app/vendor/supabase.js"></script>
+<script src="/app/config.js"></script>
+<script src="/portal/_comum/cs-auth.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   C&S · Pagamentos de Pessoal
+   VT/VA dos efetivos, frees e FTs com status de pagamento.
+   No fim do mês, "Enviar para o Custos" copia tudo para o Custos Gerais
+   (abas Lançamentos, Frees e FTs) pela função pag_enviar_custos.
+   Tabelas e regras: 22_pagamentos.sql
+   ===================================================================== */
+let sb, U;
+const S = { mes: hojeISO().slice(0, 7), aba: 'frees', q: '', postos: [], colabs: [], frees: [], fts: [], benef: [], params: [], freelancers: [], sel: new Set(), carregando: true };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fd = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function hojeISO() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const fimMes = m => { const [y, mm] = m.split('-').map(Number); return m + '-' + String(new Date(y, mm, 0).getDate()).padStart(2, '0'); };
+const nomeMes = m => { const n = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']; return n[Number(m.slice(5, 7)) - 1] + ' de ' + m.slice(0, 4); };
+const postoNome = id => (S.postos.find(p => p.id === id) || {}).nome || (id ? id : 'GERAL');
+const pode = { edita: () => U.tem('administrativo', 'rh', 'supervisor'), benefVer: () => U.tem('diretoria', 'administrativo', 'rh'), benefEdita: () => U.tem('administrativo', 'rh'),
+  param: () => U.tem('administrativo', 'rh'), enviar: () => U.tem('administrativo') };
+function toast(m, err) { const t = $('toast'); t.textContent = m; t.className = 'on' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 4200); }
+function falha(e) { console.error(e); const m = String((e && e.message) || e); toast(/row-level|permission/i.test(m) ? 'Seu usuário não tem permissão para esta alteração.' : m, true); }
+async function ok(q) { const r = await q; if (r.error) throw r.error; return r.data; }
+function modal(titulo, corpo, botoes) {
+  const o = document.createElement('div'); o.className = 'ov';
+  o.innerHTML = `<div class="mdl"><div class="hd">${titulo}</div><div class="bd">${corpo}</div><div class="rod"></div></div>`;
+  const rod = o.querySelector('.rod');
+  botoes.forEach(b => { const x = document.createElement('button'); x.className = 'btn ' + (b.cls || ''); x.textContent = b.t; x.onclick = () => b.fn(o, x); rod.appendChild(x); });
+  o.addEventListener('mousedown', ev => { if (ev.target === o) o.remove(); });
+  document.body.appendChild(o); const f = o.querySelector('input,select'); if (f) f.focus(); return o;
+}
+
+/* ---------------------------------------------------------- dados */
+async function carregarBase() {
+  const [postos, colabs, params, freelancers] = await Promise.all([
+    ok(sb.from('postos').select('id,nome,ativo').order('nome')),
+    ok(sb.from('colaboradores').select('id,nome,funcao,posto_id,status').neq('status', 'desligado').order('nome')),
+    ok(sb.from('pag_parametros').select('*').eq('ativo', true).order('funcao')),
+    sb.from('esc_freelancers').select('id,nome,funcoes,valor_diaria').eq('ativo', true).order('nome').then(r => r.data || [])
+  ]);
+  Object.assign(S, { postos, colabs, params, freelancers });
+}
+async function carregarMes() {
+  S.carregando = true; desenhar();
+  const ini = S.mes + '-01', fim = fimMes(S.mes);
+  const filtro = q => q.is('cancelado_em', null).or(`and(data.gte.${ini},data.lte.${fim}),and(data_pagamento.gte.${ini},data_pagamento.lte.${fim})`).order('data').order('id');
+  const [frees, fts, pend] = await Promise.all([
+    ok(filtro(sb.from('pag_frees').select('*'))), ok(filtro(sb.from('pag_fts').select('*'))),
+    Promise.all([sb.from('pag_frees').select('id', { count: 'exact', head: true }).is('cancelado_em', null).eq('status', 'Pendente').lt('data', ini),
+                 sb.from('pag_fts').select('id', { count: 'exact', head: true }).is('cancelado_em', null).eq('status', 'Pendente').lt('data', ini)]).then(r => (r[0].count || 0) + (r[1].count || 0))
+  ]);
+  S.frees = frees; S.fts = fts; S.pendAnt = pend;
+  S.benef = pode.benefVer() ? await ok(sb.from('pag_beneficios').select('*').eq('competencia', ini).order('nome')) : [];
+  S.sel.clear(); S.carregando = false; desenhar();
+}
+const valorParam = (tipo, funcao) => {
+  const l = S.params.filter(p => p.tipo === tipo);
+  const x = l.find(p => norm(p.funcao) === norm(funcao)) || l.find(p => p.funcao === '*');
+  return x ? Number(x.valor) : 0;
+};
+const funcoesConhecidas = () => Array.from(new Set([...S.params.map(p => p.funcao).filter(f => f !== '*'), ...S.colabs.map(c => c.funcao).filter(Boolean),
+  ...S.freelancers.flatMap(f => f.funcoes || [])])).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+/* ---------------------------------------------------------- tela */
+function soma(l, k, f) { return l.filter(f || (() => true)).reduce((a, r) => a + (Number(r[k]) || 0), 0); }
+function desenhar() {
+  const app = $('app');
+  const abas = [['frees', 'Frees'], ['fts', 'FTs'], ...(pode.benefVer() ? [['benef', 'VT / VA']] : []), ['param', 'Parâmetros']];
+  if (!abas.some(a => a[0] === S.aba)) S.aba = 'frees';
+  const tf = soma(S.frees, 'valor'), tfp = soma(S.frees, 'valor', r => r.status === 'Pendente');
+  const tt = soma(S.fts, 'valor'), ttp = soma(S.fts, 'valor', r => r.status === 'Pendente');
+  const bvt = S.benef.reduce((a, r) => a + (r.vt_status !== 'Não se aplica' ? Number(r.vt_valor) : 0) + (r.va_status !== 'Não se aplica' ? Number(r.va_valor) : 0), 0);
+  const bpend = S.benef.reduce((a, r) => a + (r.vt_status === 'Pendente' ? Number(r.vt_valor) : 0) + (r.va_status === 'Pendente' ? Number(r.va_valor) : 0), 0);
+  const enviadoEm = [...S.frees, ...S.fts, ...S.benef].map(r => r.enviado_em).filter(Boolean).sort().pop();
+  app.innerHTML = `
+    <div class="ph"><div class="grow"><h1 class="t">Pagamentos de Pessoal</h1><div class="sub">VT/VA dos efetivos, frees e FTs. No fim do mês, envie tudo para o Custos Gerais.</div></div>
+      <div class="mes"><button class="btn btn-sm" id="m-ant" title="Mês anterior">‹</button><input type="month" id="m-sel" value="${S.mes}" min="${Number(hojeISO().slice(0, 4)) - 1}-01" max="${Number(hojeISO().slice(0, 4)) + 1}-12"><button class="btn btn-sm" id="m-prox" title="Próximo mês">›</button></div>
+      ${pode.enviar() ? `<button class="btn btn-gold" id="bt-enviar">⇪ Enviar ${esc(nomeMes(S.mes))} para o Custos</button>` : ''}</div>
+    ${S.pendAnt ? `<div class="msg aviso">Há ${S.pendAnt} free(s)/FT(s) de meses anteriores ainda pendentes de pagamento. Volte ao mês deles para marcar como pago.</div>` : ''}
+    ${enviadoEm ? `<div class="msg info">Último envio deste mês para o Custos: ${new Date(enviadoEm).toLocaleString('pt-BR')}. Se mudar algo, envie de novo: o Custos é atualizado, sem duplicar.</div>` : ''}
+    <div class="kpis">
+      <div class="kpi"><div class="l">Frees · ${S.frees.length}</div><div class="v">${brl(tf)}</div><div class="s"><b class="p">${brl(tfp)}</b> pendente · <b class="g">${brl(tf - tfp)}</b> pago</div></div>
+      <div class="kpi"><div class="l">FTs · ${S.fts.length}</div><div class="v">${brl(tt)}</div><div class="s"><b class="p">${brl(ttp)}</b> pendente · <b class="g">${brl(tt - ttp)}</b> pago</div></div>
+      ${pode.benefVer() ? `<div class="kpi"><div class="l">VT / VA · ${S.benef.length} efetivos</div><div class="v">${brl(bvt)}</div><div class="s"><b class="p">${brl(bpend)}</b> pendente · <b class="g">${brl(bvt - bpend)}</b> pago</div></div>` : ''}
+    </div>
+    <div class="tabs">${abas.map(([k, t]) => `<button class="tab ${S.aba === k ? 'on' : ''}" data-aba="${k}">${t}</button>`).join('')}</div>
+    <div id="aba">${S.carregando ? '<div class="spin"></div>' : ''}</div>`;
+  $('m-sel').onchange = ev => { if (/^\d{4}-\d{2}$/.test(ev.target.value)) { S.mes = ev.target.value; carregarMes().catch(falha); } };
+  const mover = n => { const [y, m] = S.mes.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); S.mes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); carregarMes().catch(falha); };
+  $('m-ant').onclick = () => mover(-1); $('m-prox').onclick = () => mover(1);
+  if ($('bt-enviar')) $('bt-enviar').onclick = enviarCustos;
+  app.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { S.aba = b.dataset.aba; S.sel.clear(); desenhar(); });
+  if (S.carregando) return;
+  if (S.aba === 'frees') abaDiarias('free'); else if (S.aba === 'fts') abaDiarias('ft'); else if (S.aba === 'benef') abaBenef(); else abaParam();
+}
+
+/* ---------------------------------------------------------- frees e FTs */
+function abaDiarias(tipo) {
+  const ehFree = tipo === 'free', lista = ehFree ? S.frees : S.fts, ed = pode.edita();
+  const q = norm(S.q);
+  const l = lista.filter(r => !q || norm(r.nome + ' ' + r.funcao + ' ' + postoNome(r.posto_id)).includes(q));
+  const pend = l.filter(r => r.status === 'Pendente');
+  $('aba').innerHTML = `
+    <div class="bar">
+      ${ed ? `<button class="btn btn-ink" id="bt-novo">+ ${ehFree ? 'Novo free' : 'Nova FT'}</button>` : ''}
+      <input type="search" id="q" placeholder="Buscar nome, função ou posto" value="${esc(S.q)}">
+      <span class="grow"></span>
+      ${ed && pend.length ? `<button class="btn" id="bt-pagar-sel" ${S.sel.size ? '' : 'disabled'}>✓ Marcar selecionados como pagos (${S.sel.size})</button>` : ''}
+    </div>
+    <div class="tbw"><table class="tb"><thead><tr>${ed ? '<th class="c" style="width:30px"><input type="checkbox" id="sel-todos"></th>' : ''}<th>Data</th><th>${ehFree ? 'Free' : 'Colaborador'}</th><th>Função</th><th>Posto</th>${ehFree ? '<th class="r">Diárias</th><th class="r">Diária</th>' : ''}<th class="r">Valor</th><th>Status</th><th>Pago em</th><th>Custo</th>${ed ? '<th style="width:150px"></th>' : ''}</tr></thead>
+    <tbody>${l.length ? l.map(r => `<tr>
+      ${ed ? `<td class="c">${r.status === 'Pendente' ? `<input type="checkbox" data-sel="${r.id}" ${S.sel.has(r.id) ? 'checked' : ''}>` : ''}</td>` : ''}
+      <td>${fd(r.data)}</td><td><b>${esc(r.nome)}</b>${r.obs ? `<div class="tiny muted">${esc(r.obs)}</div>` : ''}</td><td>${esc(r.funcao)}</td><td>${esc(postoNome(r.posto_id))}</td>
+      ${ehFree ? `<td class="r">${Number(r.diarias).toLocaleString('pt-BR')}</td><td class="r">${brl(r.valor_diaria)}</td>` : ''}
+      <td class="r"><b>${brl(r.valor)}</b></td><td><span class="pill p-${r.status}">${r.status}</span></td><td>${fd(r.data_pagamento)}</td>
+      <td>${r.enviado_em ? '<span class="env">✓ enviado</span>' : '<span class="tiny muted">—</span>'}</td>
+      ${ed ? `<td style="white-space:nowrap">${r.status === 'Pendente' ? `<button class="btn btn-sm" data-pagar="${r.id}">✓ Pago</button>` : `<button class="btn btn-sm" data-despagar="${r.id}" title="Voltar para pendente">↺</button>`} <button class="btn btn-sm" data-ed="${r.id}">Editar</button> <button class="btn btn-sm btn-err" data-del="${r.id}" title="Excluir">✕</button></td>` : ''}
+    </tr>`).join('') : `<tr><td colspan="12" class="vazio">Nenhum${ehFree ? ' free' : 'a FT'} em ${esc(nomeMes(S.mes))}.</td></tr>`}</tbody>
+    ${l.length ? `<tfoot><tr>${ed ? '<td></td>' : ''}<td colspan="${ehFree ? 6 : 4}">Total (${l.length})</td><td class="r">${brl(soma(l, 'valor'))}</td><td colspan="${ed ? 4 : 3}" class="small">${brl(soma(pend, 'valor'))} pendente</td></tr></tfoot>` : ''}
+    </table></div>`;
+  const tb = ehFree ? 'pag_frees' : 'pag_fts', acha = id => lista.find(r => String(r.id) === String(id));
+  $('q').oninput = ev => { S.q = ev.target.value; const p = ev.target.selectionStart; abaDiarias(tipo); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
+  if ($('bt-novo')) $('bt-novo').onclick = () => formDiaria(tipo);
+  $('aba').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => formDiaria(tipo, acha(b.dataset.ed)));
+  $('aba').querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => pagar(tb, [Number(b.dataset.pagar)]));
+  $('aba').querySelectorAll('[data-despagar]').forEach(b => b.onclick = async () => { try { await ok(sb.from(tb).update({ status: 'Pendente', data_pagamento: null }).eq('id', b.dataset.despagar).select('id')); await carregarMes(); toast('Voltou para pendente.'); } catch (e) { falha(e); } });
+  $('aba').querySelectorAll('[data-del]').forEach(b => b.onclick = () => excluir(tb, acha(b.dataset.del)));
+  $('aba').querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { const id = Number(c.dataset.sel); c.checked ? S.sel.add(id) : S.sel.delete(id); abaDiarias(tipo); });
+  if ($('sel-todos')) $('sel-todos').onchange = ev => { pend.forEach(r => ev.target.checked ? S.sel.add(r.id) : S.sel.delete(r.id)); abaDiarias(tipo); };
+  if ($('bt-pagar-sel')) $('bt-pagar-sel').onclick = () => pagar(tb, Array.from(S.sel));
+}
+function pagar(tb, ids) {
+  if (!ids.length) return;
+  const o = modal('Marcar como pago', `<p class="small" style="margin-bottom:10px">${ids.length} registro(s) passam para <b>Pago</b>.</p><div class="fld"><label>Data do pagamento</label><input type="date" id="pg-d" value="${hojeISO()}"></div>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Confirmar', cls: 'btn-gold', fn: async (o, b) => {
+      const d = o.querySelector('#pg-d').value; if (!d) return toast('Informe a data do pagamento.', true);
+      b.disabled = true;
+      try { await ok(sb.from(tb).update({ status: 'Pago', data_pagamento: d }).in('id', ids).select('id')); o.remove(); await carregarMes(); toast(`${ids.length} marcado(s) como pago em ${fd(d)}.`); }
+      catch (e) { b.disabled = false; falha(e); }
+    } }]);
+}
+function excluir(tb, r) {
+  modal('Excluir registro', `<p class="small">Excluir <b>${esc(r.nome)}</b> de ${fd(r.data)} (${brl(r.valor)})?${r.enviado_em ? '<br><br>Ele já foi enviado ao Custos: ao enviar o mês de novo, sai de lá também.' : ''}</p>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Excluir', cls: 'btn-err', fn: async (o, b) => {
+      b.disabled = true;
+      try { await ok(sb.from(tb).update({ cancelado_em: new Date().toISOString() }).eq('id', r.id).select('id')); o.remove(); await carregarMes(); toast('Registro excluído.'); }
+      catch (e) { b.disabled = false; falha(e); }
+    } }]);
+}
+function formDiaria(tipo, r) {
+  const ehFree = tipo === 'free', novo = !r;
+  r = r || { data: S.mes === hojeISO().slice(0, 7) ? hojeISO() : S.mes + '-01', nome: '', funcao: '', posto_id: '', diarias: 1, valor_diaria: '', valor: '', status: 'Pendente', data_pagamento: null, obs: '', colaborador_id: null };
+  const postos = S.postos.filter(p => p.ativo || p.id === r.posto_id);
+  const fun = funcoesConhecidas();
+  const o = modal((novo ? (ehFree ? 'Novo free' : 'Nova FT') : 'Editar ' + (ehFree ? 'free' : 'FT')), `
+    <div class="grid2">
+      ${ehFree
+        ? `<div class="fld full"><label>Nome do free</label><input id="f-nome" list="dl-free" value="${esc(r.nome)}" placeholder="Digite ou escolha do cadastro de freelancers"><datalist id="dl-free">${S.freelancers.map(f => `<option value="${esc(f.nome)}">`).join('')}</datalist></div>`
+        : `<div class="fld full"><label>Colaborador (efetivo)</label><select id="f-col"><option value="">Escolha…</option>${S.colabs.map(c => `<option value="${c.id}" ${c.id === r.colaborador_id ? 'selected' : ''}>${esc(c.nome)} · ${esc(postoNome(c.posto_id))}</option>`).join('')}</select></div>`}
+      <div class="fld"><label>Função</label><input id="f-fun" list="dl-fun" value="${esc(r.funcao)}"><datalist id="dl-fun">${fun.map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="fld"><label>Posto</label><select id="f-posto"><option value="">Escolha…</option>${postos.map(p => `<option value="${p.id}" ${p.id === r.posto_id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Data trabalhada</label><input type="date" id="f-data" value="${r.data}"></div>
+      ${ehFree ? `<div class="fld"><label>Diárias</label><input type="number" id="f-dias" min="0.5" step="0.5" value="${r.diarias}"></div>
+        <div class="fld"><label>Valor da diária (R$)</label><input type="number" id="f-vd" min="0" step="0.01" value="${r.valor_diaria}"></div>`
+      : `<div class="fld"><label>Valor da FT (R$)</label><input type="number" id="f-v" min="0" step="0.01" value="${r.valor}"></div>`}
+      <div class="fld"><label>Status</label><select id="f-st"><option ${r.status === 'Pendente' ? 'selected' : ''}>Pendente</option><option ${r.status === 'Pago' ? 'selected' : ''}>Pago</option></select></div>
+      <div class="fld" id="w-dp"><label>Data do pagamento</label><input type="date" id="f-dp" value="${r.data_pagamento || hojeISO()}"></div>
+      <div class="fld full"><label>Observação</label><input id="f-obs" value="${esc(r.obs)}" placeholder="Ex.: cobriu férias da Thais"></div>
+      ${ehFree ? '<div class="full tot"><span>Total</span><span id="f-tot"></span></div>' : ''}
+      <div class="full tiny muted" id="f-dica"></div>
+    </div>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: novo ? 'Cadastrar' : 'Salvar', cls: 'btn-gold', fn: async (o, b) => {
+      const g = id => o.querySelector(id), st = g('#f-st').value;
+      const d = { data: g('#f-data').value, funcao: g('#f-fun').value.trim(), posto_id: g('#f-posto').value || null, status: st,
+                  data_pagamento: st === 'Pago' ? g('#f-dp').value : null, obs: g('#f-obs').value.trim() };
+      if (ehFree) {
+        d.nome = g('#f-nome').value.trim(); const fl = S.freelancers.find(f => norm(f.nome) === norm(d.nome)); d.freelancer_id = fl ? fl.id : null;
+        d.diarias = Number(g('#f-dias').value) || 1; d.valor_diaria = Number(g('#f-vd').value) || 0;
+      } else {
+        const c = S.colabs.find(x => x.id === g('#f-col').value); d.colaborador_id = c ? c.id : null; d.nome = c ? c.nome : ''; d.valor = Number(g('#f-v').value) || 0;
+      }
+      if (!d.nome) return toast(ehFree ? 'Informe o nome do free.' : 'Escolha o colaborador.', true);
+      if (!d.data) return toast('Informe a data trabalhada.', true);
+      if (!d.posto_id) return toast('Escolha o posto.', true);
+      if (st === 'Pago' && !d.data_pagamento) return toast('Informe a data do pagamento.', true);
+      b.disabled = true;
+      try {
+        const tb = ehFree ? 'pag_frees' : 'pag_fts';
+        if (novo) await ok(sb.from(tb).insert(d).select('id')); else await ok(sb.from(tb).update(d).eq('id', r.id).select('id'));
+        o.remove(); if (d.data.slice(0, 7) !== S.mes && !(d.data_pagamento || '').startsWith(S.mes)) S.mes = d.data.slice(0, 7);
+        await carregarMes(); toast(novo ? (ehFree ? 'Free cadastrado.' : 'FT cadastrada.') : 'Alterações salvas.');
+      } catch (e) { b.disabled = false; falha(e); }
+    } }]);
+  const g = id => o.querySelector(id);
+  const sugerir = (forcar) => {
+    const v = valorParam(tipo, g('#f-fun').value); let fonte = 'Parâmetros';
+    if (ehFree) {
+      const fl = S.freelancers.find(f => norm(f.nome) === norm(g('#f-nome').value));
+      const alvo = g('#f-vd');
+      if (forcar || alvo.value === '') { if (v) alvo.value = v; else if (fl && fl.valor_diaria) { alvo.value = fl.valor_diaria; fonte = 'cadastro do free'; } }
+      g('#f-dica').textContent = v ? `Valor da diária pelos Parâmetros: ${brl(v)}${g('#f-fun').value ? ' (' + g('#f-fun').value + ')' : ''}.` : (fl && fl.valor_diaria ? `Valor da diária do cadastro do free: ${brl(fl.valor_diaria)}.` : 'Sem valor de diária nos Parâmetros para esta função.');
+    } else {
+      const alvo = g('#f-v'); if ((forcar || alvo.value === '') && v) alvo.value = v;
+      g('#f-dica').textContent = v ? `Valor da FT pelos Parâmetros: ${brl(v)}.` : 'Sem valor de FT nos Parâmetros para esta função.';
+    }
+    total();
+  };
+  const total = () => { if (ehFree) g('#f-tot').textContent = brl((Number(g('#f-dias').value) || 0) * (Number(g('#f-vd').value) || 0)); g('#w-dp').hidden = g('#f-st').value !== 'Pago'; };
+  if (ehFree) {
+    g('#f-nome').onchange = () => { const fl = S.freelancers.find(f => norm(f.nome) === norm(g('#f-nome').value)); if (fl && !g('#f-fun').value && (fl.funcoes || []).length) g('#f-fun').value = fl.funcoes[0]; sugerir(novo); };
+    g('#f-dias').oninput = total; g('#f-vd').oninput = total;
+  } else {
+    g('#f-col').onchange = () => { const c = S.colabs.find(x => x.id === g('#f-col').value); if (c) { g('#f-fun').value = c.funcao || ''; if (!g('#f-posto').value) g('#f-posto').value = c.posto_id || ''; } sugerir(novo); };
+  }
+  g('#f-fun').onchange = () => sugerir(true); g('#f-st').onchange = total;
+  sugerir(false);
+}
+
+/* ---------------------------------------------------------- VT / VA */
+function abaBenef() {
+  const ed = pode.benefEdita(), l = S.benef, q = norm(S.q);
+  const vis = l.filter(r => !q || norm(r.nome + ' ' + postoNome(r.posto_id)).includes(q));
+  const stSel = (r, k) => `<select data-b="${r.id}|${k}_status" ${ed ? '' : 'disabled'}>${['Pendente', 'Pago', 'Não se aplica'].map(s => `<option ${r[k + '_status'] === s ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
+  const pill = s => `<span class="pill ${s === 'Não se aplica' ? 'p-na' : 'p-' + s}">${s}</span>`;
+  $('aba').innerHTML = `
+    <div class="bar">
+      ${ed ? `<button class="btn btn-ink" id="bt-gerar">${l.length ? '↻ Incluir efetivos que faltam' : '+ Montar a lista do mês'}</button>` : ''}
+      <input type="search" id="q" placeholder="Buscar colaborador ou posto" value="${esc(S.q)}">
+      <span class="grow"></span>
+      ${ed && l.length ? `<button class="btn" data-todos="vt">✓ VT pago para todos os pendentes</button><button class="btn" data-todos="va">✓ VA pago para todos os pendentes</button>` : ''}
+    </div>
+    ${l.length ? '' : `<div class="msg info">A lista de ${esc(nomeMes(S.mes))} ainda não foi montada. Ela traz os efetivos ativos com os valores de VT e VA do cadastro do RH; depois você pode ajustar o valor de cada um neste mês.</div>`}
+    <div class="tbw"><table class="tb"><thead><tr><th>Colaborador</th><th>Posto</th><th class="r">VT (R$)</th><th>Status VT</th><th>VT pago em</th><th class="r">VA (R$)</th><th>Status VA</th><th>VA pago em</th><th>Custo</th></tr></thead>
+    <tbody>${vis.length ? vis.map(r => `<tr>
+      <td><b>${esc(r.nome)}</b></td><td>${esc(postoNome(r.posto_id))}</td>
+      <td class="r">${ed ? `<input type="number" min="0" step="0.01" data-b="${r.id}|vt_valor" value="${r.vt_valor}">` : brl(r.vt_valor)}</td>
+      <td>${ed ? stSel(r, 'vt') : pill(r.vt_status)}</td>
+      <td>${r.vt_status === 'Pago' ? (ed ? `<input type="date" data-b="${r.id}|vt_data" value="${r.vt_data || ''}">` : fd(r.vt_data)) : '<span class="muted">—</span>'}</td>
+      <td class="r">${ed ? `<input type="number" min="0" step="0.01" data-b="${r.id}|va_valor" value="${r.va_valor}">` : brl(r.va_valor)}</td>
+      <td>${ed ? stSel(r, 'va') : pill(r.va_status)}</td>
+      <td>${r.va_status === 'Pago' ? (ed ? `<input type="date" data-b="${r.id}|va_data" value="${r.va_data || ''}">` : fd(r.va_data)) : '<span class="muted">—</span>'}</td>
+      <td>${r.enviado_em ? '<span class="env">✓ enviado</span>' : '<span class="tiny muted">—</span>'}</td></tr>`).join('') : `<tr><td colspan="9" class="vazio">Nenhum efetivo na lista.</td></tr>`}</tbody>
+    ${vis.length ? `<tfoot><tr><td colspan="2">Total (${vis.length})</td><td class="r">${brl(soma(vis, 'vt_valor', r => r.vt_status !== 'Não se aplica'))}</td><td colspan="2"></td><td class="r">${brl(soma(vis, 'va_valor', r => r.va_status !== 'Não se aplica'))}</td><td colspan="3"></td></tr></tfoot>` : ''}
+    </table></div>
+    <p class="tiny muted" style="margin-top:8px">No envio para o Custos, VT e VA entram como lançamentos da categoria BENEFÍCIOS em ${esc(nomeMes(S.mes))}, um por posto e por status (pago ou pendente).</p>`;
+  $('q').oninput = ev => { S.q = ev.target.value; const p = ev.target.selectionStart; abaBenef(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
+  if ($('bt-gerar')) $('bt-gerar').onclick = async ev => {
+    ev.target.disabled = true;
+    try { const n = await ok(sb.rpc('pag_gerar_beneficios', { p_mes: S.mes + '-01' })); await carregarMes(); toast(n ? `${n} efetivo(s) incluído(s) na lista de ${nomeMes(S.mes)}.` : 'A lista já tem todos os efetivos ativos.'); }
+    catch (e) { ev.target.disabled = false; falha(e); }
+  };
+  $('aba').querySelectorAll('[data-b]').forEach(inp => inp.onchange = async () => {
+    const [id, campo] = inp.dataset.b.split('|'); const r = l.find(x => String(x.id) === id); const o = {};
+    if (campo.endsWith('_valor')) o[campo] = Number(inp.value) || 0;
+    else if (campo.endsWith('_status')) { o[campo] = inp.value; const k = campo.slice(0, 2); o[k + '_data'] = inp.value === 'Pago' ? (r[k + '_data'] || hojeISO()) : null; }
+    else { if (!inp.value) return; o[campo] = inp.value; }
+    try { const [n] = await ok(sb.from('pag_beneficios').update(o).eq('id', id).select('*')); Object.assign(r, n); if (campo.endsWith('_status')) abaBenef(); desenharKpisSoon(); }
+    catch (e) { falha(e); }
+  });
+  $('aba').querySelectorAll('[data-todos]').forEach(b => b.onclick = () => {
+    const k = b.dataset.todos, ids = l.filter(r => r[k + '_status'] === 'Pendente').map(r => r.id);
+    if (!ids.length) return toast(`Não há ${k.toUpperCase()} pendente.`);
+    const o = modal(`${k.toUpperCase()} pago para todos`, `<p class="small" style="margin-bottom:10px">${ids.length} colaborador(es) com ${k.toUpperCase()} pendente passam para <b>Pago</b>.</p><div class="fld"><label>Data do pagamento</label><input type="date" id="pg-d" value="${hojeISO()}"></div>`,
+      [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Confirmar', cls: 'btn-gold', fn: async (o, bt) => {
+        const d = o.querySelector('#pg-d').value; if (!d) return toast('Informe a data.', true); bt.disabled = true;
+        try { await ok(sb.from('pag_beneficios').update({ [k + '_status']: 'Pago', [k + '_data']: d }).in('id', ids).select('id')); o.remove(); await carregarMes(); toast(`${k.toUpperCase()} marcado como pago para ${ids.length} colaborador(es).`); }
+        catch (e) { bt.disabled = false; falha(e); }
+      } }]);
+  });
+}
+let _kp; function desenharKpisSoon() { clearTimeout(_kp); _kp = setTimeout(desenhar, 900); }
+
+/* ---------------------------------------------------------- parâmetros */
+function abaParam() {
+  const ed = pode.param();
+  const bloco = (tipo, titulo, dica) => {
+    const l = S.params.filter(p => p.tipo === tipo).sort((a, b) => (a.funcao === '*') - (b.funcao === '*') || a.funcao.localeCompare(b.funcao, 'pt-BR'));
+    return `<div class="tbw" style="margin-bottom:16px"><table class="tb" style="min-width:0"><thead><tr><th>${titulo} · função</th><th class="r" style="width:180px">Valor da diária (R$)</th>${ed ? '<th style="width:60px"></th>' : ''}</tr></thead><tbody>
+      ${l.map(p => `<tr><td>${p.funcao === '*' ? '<i>Demais funções</i>' : esc(p.funcao)}</td><td class="r">${ed ? `<input type="number" min="0" step="0.01" data-pv="${p.id}" value="${p.valor}">` : brl(p.valor)}</td>${ed ? `<td>${p.funcao === '*' ? '' : `<button class="btn btn-sm btn-err" data-pdel="${p.id}">✕</button>`}</td>` : ''}</tr>`).join('')}
+      ${ed ? `<tr><td><input data-pnf="${tipo}" list="dl-fun2" placeholder="Nova função (ex.: Porteiro)" style="width:100%;height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px"></td><td class="r"><input type="number" min="0" step="0.01" data-pnv="${tipo}" placeholder="0,00"></td><td><button class="btn btn-sm btn-gold" data-padd="${tipo}">+</button></td></tr>` : ''}
+    </tbody></table></div><p class="tiny muted" style="margin:-8px 0 18px">${dica}</p>`;
+  };
+  $('aba').innerHTML = `<div style="max-width:720px">
+    <datalist id="dl-fun2">${funcoesConhecidas().map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+    ${bloco('free', 'Free', 'Valor sugerido ao cadastrar um free, pela função. "Demais funções" vale quando a função não está na lista.')}
+    ${bloco('ft', 'FT', 'Valor sugerido ao cadastrar uma FT (folga trabalhada de efetivo), pela função.')}
+    ${ed ? '' : '<p class="small muted">Só o Administrativo e o RH alteram os parâmetros.</p>'}</div>`;
+  $('aba').querySelectorAll('[data-pv]').forEach(i => i.onchange = async () => { try { await ok(sb.from('pag_parametros').update({ valor: Number(i.value) || 0, atualizado_em: new Date().toISOString() }).eq('id', i.dataset.pv).select('id')); await carregarBase(); toast('Valor salvo.'); } catch (e) { falha(e); } });
+  $('aba').querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => { try { await ok(sb.from('pag_parametros').delete().eq('id', b.dataset.pdel).select('id')); await carregarBase(); abaParam(); toast('Função removida.'); } catch (e) { falha(e); } });
+  $('aba').querySelectorAll('[data-padd]').forEach(b => b.onclick = async () => {
+    const t = b.dataset.padd, f = $('aba').querySelector(`[data-pnf="${t}"]`).value.trim(), v = Number($('aba').querySelector(`[data-pnv="${t}"]`).value) || 0;
+    if (!f) return toast('Informe a função.', true);
+    if (S.params.some(p => p.tipo === t && norm(p.funcao) === norm(f))) return toast('Essa função já está na lista.', true);
+    try { await ok(sb.from('pag_parametros').insert({ tipo: t, funcao: f, valor: v }).select('id')); await carregarBase(); abaParam(); toast('Função incluída.'); } catch (e) { falha(e); }
+  });
+}
+
+/* ---------------------------------------------------------- envio para o Custos */
+function enviarCustos() {
+  const pf = S.frees.filter(r => r.status === 'Pendente').length, pt = S.fts.filter(r => r.status === 'Pendente').length;
+  const pb = S.benef.filter(r => r.vt_status === 'Pendente' || r.va_status === 'Pendente').length;
+  const o = modal(`Enviar ${esc(nomeMes(S.mes))} para o Custos`, `
+    <p class="small" style="line-height:1.6">Vai para o <b>Custos Gerais</b>:</p>
+    <ul class="small" style="line-height:1.8;margin:6px 0 10px 18px">
+      <li><b>${S.frees.length}</b> free(s) → aba Frees (o Custos cria o lançamento DIÁRIAS/EXTRAS)</li>
+      <li><b>${S.fts.length}</b> FT(s) → aba FTs (idem)</li>
+      <li>VT/VA de <b>${S.benef.length}</b> efetivo(s) → aba Lançamentos, categoria BENEFÍCIOS, um lançamento por posto</li>
+    </ul>
+    ${pf + pt + pb ? `<div class="msg aviso">Ainda há pendências: ${pf} free(s), ${pt} FT(s) e ${pb} VT/VA. Elas vão como <b>Pendente</b> e, quando você marcar como pago aqui e enviar de novo, o Custos é atualizado.</div>` : ''}
+    <p class="tiny muted">O mês no Custos segue a regra dele: frees e FTs no mês do pagamento (ou da data trabalhada, se ainda pendente); VT/VA em ${esc(nomeMes(S.mes))}. Enviar de novo não duplica.</p>`,
+    [{ t: 'Cancelar', fn: o => o.remove() }, { t: 'Enviar para o Custos', cls: 'btn-gold', fn: async (o, b) => {
+      b.disabled = true; b.textContent = 'Enviando…';
+      try {
+        const r = await ok(sb.rpc('pag_enviar_custos', { p_mes: S.mes + '-01' }));
+        o.remove(); await carregarMes();
+        toast(`Enviado: ${r.frees} free(s), ${r.fts} FT(s) e ${r.beneficios} lançamento(s) de VT/VA${r.cancelados ? ` (${r.cancelados} lançamento(s) antigo(s) substituído(s))` : ''}.`);
+      } catch (e) { b.disabled = false; b.textContent = 'Enviar para o Custos'; falha(e); }
+    } }]);
+}
+
+/* ---------------------------------------------------------- início */
+(async () => {
+  try {
+    const r = await CSAuth.iniciar({ sistema: 'Pagamentos de Pessoal', papeis: ['diretoria', 'administrativo', 'rh', 'supervisor'] });
+    sb = r.sb; U = r.usuario;
+    $('bt-sair').onclick = () => CSAuth.sair();
+    await carregarBase(); await carregarMes();
+  } catch (e) { falha(e); $('app').innerHTML = `<div class="vazio">Não foi possível carregar: ${esc(e.message || e)}</div>`; }
+})();
+</script>
+</body>
+</html>
