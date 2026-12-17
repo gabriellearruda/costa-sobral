@@ -1,5 +1,6 @@
 /* =====================================================================
    C&S · Área Restrita — login único com verificação em 2 etapas
+   (o perfil diretoria entra sem o código do autenticador: ver 21_diretoria_sem_2fa.sql)
    Uso em cada sistema do portal:
      <script src="/app/vendor/supabase.js"></script>
      <script src="/app/config.js"></script>
@@ -130,7 +131,7 @@
         <button class="cs-btn" type="submit">Entrar</button>
         <div class="cs-erro" role="alert"></div>
       </form>
-      <p class="cs-nota">Depois da senha, o portal pede o código de 6 dígitos do aplicativo autenticador no seu celular.</p>`;
+      <p class="cs-nota">Depois da senha, o portal pode pedir o código de 6 dígitos do aplicativo autenticador no seu celular.</p>`;
     if (msg) erro(msg.texto || msg, msg.ok);
     const email = raiz.querySelector('#cs-email');
     try { email.value = localStorage.getItem('cs-portal-ultimo-email') || ''; } catch (e) {}
@@ -294,7 +295,10 @@
     if (!s || !s.session) return telaLogin();
     const { data: aal, error: e1 } = await c.auth.mfa.getAuthenticatorAssuranceLevel();
     if (e1) return telaLogin(traduz(e1));
-    if (aal.currentLevel !== 'aal2') {
+    // perfil da diretoria entra só com e-mail e senha (sem o código do autenticador)
+    let dispensa = false;
+    if (aal.currentLevel !== 'aal2') { try { const { data: d } = await c.rpc('portal_dispensa_2fa'); dispensa = d === true; } catch (x) {} }
+    if (aal.currentLevel !== 'aal2' && !dispensa) {
       const { data: lf } = await c.auth.mfa.listFactors();
       const ok = ((lf && lf.totp) || []).find(f => f.status === 'verified');
       return ok ? telaCodigo(ok.id) : telaCadastrar2fa();
@@ -340,7 +344,10 @@
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
       });
     },
-    sair
+    sair,
+    // tela extra no mesmo visual (usada pelo cs-rh.js para a pergunta do RH)
+    painel() { if (!raiz) montar(); document.documentElement.classList.add('cs-auth-pendente'); return card(); },
+    fecharPainel() { if (raiz) { raiz.remove(); raiz = null; } document.documentElement.classList.remove('cs-auth-pendente'); }
   };
   window.CSAuth = CSAuth;
 })();
