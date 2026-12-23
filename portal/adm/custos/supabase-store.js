@@ -34,9 +34,18 @@
     return p ? p.id : null;
   }
   async function ok(q) { const r = await q; if (r.error) throw new Error(traduz(r.error)); return r.data; }
+  // o Supabase devolve no máximo 1.000 linhas por consulta: busca página por página
+  async function todos(tabela) {
+    const out = [];
+    for (let i = 0; ; i += 1000) {
+      const r = await ok(sb.from(tabela).select('*').is('cancelado_em', null).order('id').range(i, i + 999));
+      out.push(...r); if (r.length < 1000) return out;
+    }
+  }
   function traduz(e) {
     const m = String(e.message || e);
     if (/row-level security|permission denied/i.test(m)) return 'Seu usuário não tem permissão para esta alteração.';
+    if (/Could not find the function|schema cache|adm_versoes|adm_importacoes/i.test(m)) return 'Falta rodar o arquivo 25_custos_importacao.sql no Supabase.';
     if (/JWT|expired/i.test(m)) return 'Sua sessão expirou. Recarregue a página e entre de novo.';
     return m;
   }
@@ -48,9 +57,9 @@
       ok(sb.from('empresas').select('id,nome').order('id')),
       ok(sb.from('listas').select('campo,valor,ordem,ativo').eq('modulo', 'adm').order('ordem')),
       ok(sb.from('config').select('chave,valor').eq('modulo', 'adm')),
-      ok(sb.from('adm_lancamentos').select('*').is('cancelado_em', null).order('id')),
-      ok(sb.from('adm_freelances').select('*').is('cancelado_em', null).order('id')),
-      ok(sb.from('adm_fts').select('*').is('cancelado_em', null).order('id')),
+      todos('adm_lancamentos'),
+      todos('adm_freelances'),
+      todos('adm_fts'),
       ok(sb.from('adm_baseline').select('*')),
       ok(sb.from('colaboradores').select('id,posto_id,nome,funcao,admissao,status,ativo,criado_em').neq('status', 'desligado').order('criado_em').order('id'))
     ]);
@@ -83,7 +92,8 @@
       lancamentos: lanc.map(r => ({
         ID: r.id, Competencia: mes(r.competencia), DataLanc: dia(r.data_lanc), Fornecedor: r.fornecedor || '', Descricao: r.descricao || '',
         TipoCusto: r.tipo_custo || '', Categoria: r.categoria || '', Empresa: empresaNome(r.empresa_id), Cliente: postoNome(r.posto_id),
-        Valor: num(r.valor), Vencimento: dia(r.vencimento), Status: r.status, DataPagamento: dia(r.data_pagamento), Origem: r.origem || ''
+        Valor: num(r.valor), Vencimento: dia(r.vencimento), Status: r.status, DataPagamento: dia(r.data_pagamento), Origem: r.origem || '',
+        AClassificar: !!r.a_classificar, Pendencia: r.pendencia || '', Comprovante: r.comprovante || '', Importacao: r.importacao_id || null
       })),
       freelances: free.map(r => ({
         ID: r.id, Competencia: mes(r.competencia), Nome: r.nome, DataCobertura: dia(r.data_cobertura), Diarias: num(r.diarias),
@@ -229,6 +239,36 @@
     await ok(sb.from('postos').update({ nome: String(nome).trim(), apelidos }).eq('id', id).select('id'));
   }
 
+  /* ----------- importação, classificação e versões (25_custos_importacao.sql) ----------- */
+  const rpc = (f, a) => ok(sb.rpc(f, a));
+  async function importar(nome, fonte, linhas) {
+    const total = Math.round(linhas.reduce((s, r) => s + num(r.valor), 0) * 100) / 100;
+    const p_linhas = linhas.map(r => ({
+      destino: r.destino, fornecedor: r.fornecedor, descricao: r.descricao, tipo_custo: r.tipo_custo, categoria: r.categoria,
+      empresa_id: empresaId(r.empresa), posto_id: postoId(r.posto), valor: num(r.valor), data_pagamento: r.data_pagamento, vencimento: r.vencimento,
+      data_cobertura: r.data_cobertura, diarias: r.diarias || null, setor: r.setor, status: r.status, pendencia: r.pendencia, comprovante: r.comprovante || null }));
+    return rpc('adm_importar', { p_nome: nome, p_fonte: fonte, p_linhas, p_total: total });
+  }
+  const classificar = (id, tipo, d) => rpc('adm_classificar', { p_id: id, p_tipo: tipo, p_dados: {
+    ...('posto' in d ? { posto_id: postoId(d.posto) || '' } : {}), data_cobertura: d.data_cobertura || '', categoria: d.categoria || '', tipo_custo: d.tipo_custo || '', setor: d.setor || '', diarias: d.diarias || '' } });
+  async function historico() {
+    const [imps, vers] = await Promise.all([
+      ok(sb.from('adm_importacoes').select('id,nome,fonte,linhas,total,criado_em,desfeita_em').order('id', { ascending: false }).limit(30)),
+      ok(sb.from('adm_versoes').select('id,nome,criado_em,linhas,total').order('id', { ascending: false }).limit(30))]);
+    return { imps, vers };
+  }
+  async function versao(id) {
+    const v = await ok(sb.from('adm_versoes').select('*').eq('id', id).single()), d = v.dados, vivos = a => (a || []).filter(r => !r.cancelado_em);
+    return { nome: v.nome, criado_em: v.criado_em, empresaNome, postoNome, lancamentos: vivos(d.lancamentos), freelances: vivos(d.freelances), fts: vivos(d.fts) };
+  }
+  async function subirComprovante(file, mesRef) {
+    const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, 'pdf'])[1].toLowerCase(), path = `${mesRef}/${crypto.randomUUID()}.${ext}`;
+    const mime = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext];
+    await ok(sb.storage.from('adm-comprovantes').upload(path, file, { contentType: mime }));
+    return path;
+  }
+  async function urlComprovante(path) { return (await ok(sb.storage.from('adm-comprovantes').createSignedUrl(path, 300))).signedUrl; }
+
   window.CSCustosStore = {
     instalar(store, cliente) {
       sb = cliente;
@@ -243,6 +283,11 @@
       };
       store.update = depois(update); store.del = depois(del);
       store.setConfig = depois(setConfig); store.setList = depois(setList);
+      store.importar = depois(importar);
+      store.classificarVarios = depois(async lista => { for (const x of lista) await classificar(x.id, x.tipo, x.dados); });
+      store.salvarVersao = nome => rpc('adm_salvar_versao', { p_nome: nome });
+      store.desfazerImportacao = depois(id => rpc('adm_desfazer_importacao', { p_id: id }));
+      Object.assign(store, { historico, versao, subirComprovante, urlComprovante, postoId, empresaId });
       store.setBaseline = depois(setBaseline); store.renameCliente = depois(renameCliente);
     }
   };
